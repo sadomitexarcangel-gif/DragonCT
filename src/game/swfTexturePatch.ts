@@ -216,6 +216,55 @@ function buildRawFallbackPreamble(_origCodeAfterScope: Buffer): Buffer {
   return a.finish();
 }
 
+/**
+ * Patches `+%F::widescreen` (#2273) right after `this.4"X.x = stage.stageWidth - 15 - this.x;`
+ * (offset 192, where no branch crosses) to:
+ *  - Vertically center & upscale the +/- zoom slider (`4"X`) on the right edge
+ *  - Upscale the top resource HUD bar (` 3`) by 1.25x for crisp presence on mobile landscape
+ */
+function buildWidescreenHudPatch(origCode: Buffer): Buffer {
+  if (origCode.length !== 405 || origCode[168] !== 0xd0 || origCode[192] !== 0xd0) {
+    throw new Error(`Unexpected #2273 layout: len=${origCode.length}`);
+  }
+  const MN_ZOOM_SLIDER = 27705; // 4"X
+  const MN_TOP_BAR = 34240; //  3
+  const MN_STAGE_OBJ = 5681; // 5&2
+  const MN_STAGE_HEIGHT = 29456; // stageHeight
+  const MN_Y = 49488; // QName(5298, 'y')
+  const MN_X = 47151; // QName(5298, 'x')
+  const MN_SCALE_X = 1911; // QName(5298, 'scaleX')
+  const MN_SCALE_Y = 12077; // QName(5298, 'scaleY')
+  const DBL_1_25 = 487; // 1.25
+
+  const prefix = Buffer.from(origCode.subarray(0, 192));
+  // Keep scaled +/- slider clear of the right screen edge (15 -> 24px margin)
+  if (prefix[180] === 0x24 && prefix[181] === 0x0f) {
+    prefix[181] = 0x18;
+  }
+
+  const extra = new AsmBuilder();
+  // this.4"X.scaleX = 1.25;
+  extra.op(0xd0, 0x66).u30(MN_ZOOM_SLIDER).op(0x2f).u30(DBL_1_25).op(0x61).u30(MN_SCALE_X);
+  // this.4"X.scaleY = 1.25;
+  extra.op(0xd0, 0x66).u30(MN_ZOOM_SLIDER).op(0x2f).u30(DBL_1_25).op(0x61).u30(MN_SCALE_Y);
+  // this.4"X.y = (stage.stageHeight / 2) - this.y - 52;
+  extra
+    .op(0xd0, 0x66).u30(MN_ZOOM_SLIDER)
+    .op(0x60).u30(MN_STAGE_OBJ).op(0x66).u30(MN_STAGE_HEIGHT)
+    .op(0x24, 2, 0xa3)
+    .op(0x60).u30(MN_Y).op(0xa1)
+    .op(0x24, 52, 0xa1)
+    .op(0x61).u30(MN_Y);
+  // this. 3.scaleX = 1.25;
+  extra.op(0xd0, 0x66).u30(MN_TOP_BAR).op(0x2f).u30(DBL_1_25).op(0x61).u30(MN_SCALE_X);
+  // this. 3.scaleY = 1.25;
+  extra.op(0xd0, 0x66).u30(MN_TOP_BAR).op(0x2f).u30(DBL_1_25).op(0x61).u30(MN_SCALE_Y);
+  // this. 3.x = -10;
+  extra.op(0xd0, 0x66).u30(MN_TOP_BAR).op(0x24, 0xf6, 0x61).u30(MN_X);
+
+  return Buffer.concat([prefix, extra.finish(), origCode.subarray(192)]);
+}
+
 function patchDoAbc(abc: Buffer): Buffer {
   let p = 4; // minor + major
   // ints
@@ -319,6 +368,11 @@ function patchDoAbc(abc: Buffer): Buffer {
   }
   // method bodies
   [n, p] = readU30(abc, p);
+  let patched6721 = false;
+  let patched2273 = false;
+  const bodyChunks: Buffer[] = [];
+  let cursor = 0;
+
   for (let i = 0; i < n; i++) {
     const entryStart = p;
     const [midx, p1] = readU30(abc, p);
@@ -360,10 +414,37 @@ function patchDoAbc(abc: Buffer): Buffer {
         newCode,
         abc.subarray(codeEnd, entryEnd),
       ]);
-      return Buffer.concat([abc.subarray(0, entryStart), newEntry, abc.subarray(entryEnd)]);
+      bodyChunks.push(abc.subarray(cursor, entryStart), newEntry);
+      cursor = entryEnd;
+      patched6721 = true;
+    } else if (midx === 2273) {
+      const origCode = abc.subarray(codeStart, codeEnd);
+      const newCode = buildWidescreenHudPatch(origCode);
+      const newEntry = Buffer.concat([
+        Buffer.from([
+          ...encodeU30(midx),
+          ...encodeU30(Math.max(maxStack, 8)),
+          ...encodeU30(localCount),
+          ...encodeU30(initScope),
+          ...encodeU30(maxScope),
+          ...encodeU30(newCode.length),
+        ]),
+        newCode,
+        abc.subarray(codeEnd, entryEnd),
+      ]);
+      bodyChunks.push(abc.subarray(cursor, entryStart), newEntry);
+      cursor = entryEnd;
+      patched2273 = true;
     }
   }
-  throw new Error('Could not find method #6721 in Base_sec_5.1.1.swf DoABC2');
+  if (!patched6721) {
+    throw new Error('Could not find method #6721 in Base_sec_5.1.1.swf DoABC2');
+  }
+  if (!patched2273) {
+    throw new Error('Could not find method #2273 in Base_sec_5.1.1.swf DoABC2');
+  }
+  bodyChunks.push(abc.subarray(cursor));
+  return Buffer.concat(bodyChunks);
 }
 
 export function patchDragonCity511Swf(swfBuf: Buffer, embeddedMap1Raw?: Buffer): Buffer {

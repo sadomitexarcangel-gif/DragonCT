@@ -1,0 +1,6 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="0789_treedeus1reskinart_building_ss0.png">
+	<!-- Created with Adobe Animate version 16.1.0.86 -->
+	<!-- http://www.adobe.com/products/animate.html -->
+	<SubTexture name="building0000" x="0" y="0" width="108" height="90" pivotX="0" pivotY="-18.5"/>
+</TextureAtlas>

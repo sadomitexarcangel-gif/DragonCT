@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  DRAGON_FEED_COSTS,
+  EXPANSION_BLOCKS,
   EXPANSION_PRICES,
+  FOOD_COLLECT_PRICES,
+  FOOD_COLLECT_VALUES,
+  FOOD_COLLECT_XP,
   STARTER_ITEMS,
   applyPacketCommands,
   applyTranslationOverrides,
@@ -66,7 +71,7 @@ test('buildFlashVars constructs local servicesBaseURL and staticUrl paths', () =
   assert.equal(vars.skiphash12341, undefined);
 });
 
-test('STARTER_ITEMS layout has zero bounding-box collisions', () => {
+test('STARTER_ITEMS layout has zero bounding-box collisions and stays inside owned safe zone [30..59]', () => {
   const ITEM_SIZES: Record<number, number> = {
     1: 4, // Hatchery
     19: 4, // Breeding Mountain
@@ -90,9 +95,30 @@ test('STARTER_ITEMS layout has zero bounding-box collisions', () => {
     732: 2, // Stone 4
     733: 2, // Stone 5
     790: 2, // Deus Emerald Tree
+    791: 2, // Deus Starlight Tree
   };
 
-  assert.equal(STARTER_ITEMS.length, 24);
+  assert.equal(STARTER_ITEMS.length, 30);
+
+  // Verify Dragon City bottom-right anchor footprint [tx - size + 1 .. tx] x [ty - size + 1 .. ty]
+  // stays inside owned starter 3x3 blocks [30..59] x [30..59] and avoids (gx*10+9, gy*10+9) markers.
+  for (const item of STARTER_ITEMS) {
+    const size = ITEM_SIZES[item.item_id] ?? 2;
+    const minX = item.x - size + 1;
+    const maxX = item.x;
+    const minY = item.y - size + 1;
+    const maxY = item.y;
+    assert.ok(minX >= 30 && maxX <= 59, `Item ${item.id} X [${minX}..${maxX}] outside owned safe zone [30..59]`);
+    assert.ok(minY >= 30 && maxY <= 59, `Item ${item.id} Y [${minY}..${maxY}] outside owned safe zone [30..59]`);
+    for (const exp of EXPANSION_BLOCKS) {
+      if (exp.islandID === 0) {
+        const mx = exp.x * 10 + 9;
+        const my = exp.y * 10 + 9;
+        const hitsMarker = mx >= minX && mx <= maxX && my >= minY && my <= maxY;
+        assert.equal(hitsMarker, false, `Item ${item.id} overlaps expansion marker (${mx},${my})`);
+      }
+    }
+  }
 
   for (let i = 0; i < STARTER_ITEMS.length; i++) {
     for (let j = i + 1; j < STARTER_ITEMS.length; j++) {
@@ -101,15 +127,15 @@ test('STARTER_ITEMS layout has zero bounding-box collisions', () => {
       const sizeA = ITEM_SIZES[a.item_id] ?? 2;
       const sizeB = ITEM_SIZES[b.item_id] ?? 2;
 
-      const aLeft = a.x;
-      const aRight = a.x + sizeA - 1;
-      const aTop = a.y;
-      const aBottom = a.y + sizeA - 1;
+      const aLeft = a.x - sizeA + 1;
+      const aRight = a.x;
+      const aTop = a.y - sizeA + 1;
+      const aBottom = a.y;
 
-      const bLeft = b.x;
-      const bRight = b.x + sizeB - 1;
-      const bTop = b.y;
-      const bBottom = b.y + sizeB - 1;
+      const bLeft = b.x - sizeB + 1;
+      const bRight = b.x;
+      const bTop = b.y - sizeB + 1;
+      const bBottom = b.y;
 
       const noOverlap = aRight < bLeft || aLeft > bRight || aBottom < bTop || aTop > bBottom;
       assert.ok(
@@ -120,7 +146,7 @@ test('STARTER_ITEMS layout has zero bounding-box collisions', () => {
   }
 });
 
-test('applyPacketCommands handles upgrade, clean, expand, feed, farm grow/harvest, and goals', () => {
+test('applyPacketCommands handles upgrade, clean, expand, feed, farm grow/harvest, eggs, obstacles, and goals', () => {
   const initial = createInitialPlayerState('player-1');
 
   // 1. Upgrade Hatchery (id: 1, item_id: 1 -> 55)
@@ -129,31 +155,56 @@ test('applyPacketCommands handles upgrade, clean, expand, feed, farm grow/harves
   assert.equal(upgradedHatchery?.item_id, 55);
   assert.equal(upgradedHatchery?.level, 2);
 
-  // 2. Clean obstacle (id: 12, tree)
-  const afterClean = applyPacketCommands(afterUpgrade, [{ cmd: 'clean', id: 12 }]);
+  // 2. Clean obstacle (id: 12, tree) with timed start + end clear
+  const afterStartClear = applyPacketCommands(afterUpgrade, [{ cmd: 'dragon_obstacles_start_clear', args: [12] }], 950);
+  assert.equal(afterStartClear.items.find((i) => i.id === 12)?.collected_at, 950);
+  const afterClean = applyPacketCommands(afterStartClear, [{ cmd: 'dragon_obstacles_end_clear', args: [12] }], 960);
   assert.equal(afterClean.items.some((i) => i.id === 12), false);
   assert.ok(afterClean.gold > initial.gold);
 
-  // 3. Grow food in Farm (id: 3, crop tier 1 -> 150 food, 250 gold cost)
-  const afterGrow = applyPacketCommands(afterClean, [{ cmd: 'activate', id: 3, args: [3, 1] }], 1000);
+  // 3. Grow food in Farm (id: 3, 1-indexed cp=2 -> 150 food, 250 gold cost, 100 XP)
+  const afterGrow = applyPacketCommands(afterClean, [{ cmd: 'activate', args: [3, 2] }], 1000);
   const grownFarm = afterGrow.items.find((i) => i.id === 3);
-  assert.equal(grownFarm?.attrs?.cp, 1);
-  assert.equal(grownFarm?.attrs?.al, 1);
+  assert.equal(grownFarm?.attrs?.cp, 2);
+  assert.equal(grownFarm?.attrs?.al, 0);
   assert.equal(grownFarm?.collected_at, 1000);
-  assert.equal(afterGrow.gold, afterClean.gold - 250);
+  assert.equal(afterGrow.gold, afterClean.gold - FOOD_COLLECT_PRICES[1]);
 
-  // 4. Harvest food from Farm (collect_farm)
-  const afterHarvest = applyPacketCommands(afterGrow, [{ cmd: 'collect_farm', id: 3 }], 1400);
-  assert.equal(afterHarvest.food, afterGrow.food + 150);
-  assert.equal(afterHarvest.xp, afterGrow.xp + 100);
+  // 4. Harvest food from Farm (collect_farm reads 1-indexed cp=2)
+  const afterHarvest = applyPacketCommands(afterGrow, [{ cmd: 'collect_farm', args: [3] }], 1400);
+  assert.equal(afterHarvest.food, afterGrow.food + FOOD_COLLECT_VALUES[1]);
+  assert.equal(afterHarvest.xp, afterGrow.xp + FOOD_COLLECT_XP[1]);
+  assert.equal(afterHarvest.items.find((i) => i.id === 3)?.attrs?.cp, 0);
 
-  // 5. Expand next locked square plot on Island 1 (plot 4)
-  const afterExpand = applyPacketCommands(afterHarvest, [{ cmd: 'expand' }]);
+  // 5. Expand next locked square plot on Island 1 (plot 4) with gold and plot 8 with cash
+  const afterExpand = applyPacketCommands(afterHarvest, [{ cmd: 'expand_gold', args: [4] }]);
   assert.ok(afterExpand.expansions.includes(4));
   assert.equal(afterExpand.gold, afterHarvest.gold - EXPANSION_PRICES[3].coins);
+  const afterExpandCash = applyPacketCommands(afterExpand, [{ cmd: 'expand_cash', args: [8] }]);
+  assert.ok(afterExpandCash.expansions.includes(8));
+  assert.equal(afterExpandCash.cash, afterExpand.cash - EXPANSION_PRICES[7].cash);
 
-  // 6. Claim starter goal
-  const afterGoal = applyPacketCommands(afterExpand, [{ cmd: 'claim_goal', id: 1 }]);
+  // 6. Buy egg into Hatchery and hatch into Terra Habitat (id 5)
+  const afterBuyEgg = applyPacketCommands(afterExpandCash, [{ cmd: 'buy_egg', args: [99, 1011, 0] }]);
+  assert.ok(afterBuyEgg.dragons?.some((d) => d.id === 99 && d.in_habitat === 0));
+  assert.ok(afterBuyEgg.items.find((i) => i.id === 1)?.units?.includes(1011));
+  const afterHatch = applyPacketCommands(afterBuyEgg, [{ cmd: 'hatch_egg', args: [99, 5] }]);
+  assert.equal(afterHatch.dragons?.find((d) => d.id === 99)?.in_habitat, 5);
+  assert.equal(afterHatch.items.find((i) => i.id === 1)?.units?.includes(1011), false);
+
+  // 7. Feed dragon using DRAGON_FEED_COSTS
+  const dragon1Before = afterHatch.dragons!.find((d) => d.id === 1)!;
+  const expectedFeedCost = DRAGON_FEED_COSTS[dragon1Before.level - 1].food;
+  const afterFeed = applyPacketCommands(afterHatch, [{ cmd: 'feed_dragon', args: [1] }]);
+  assert.equal(afterFeed.food, afterHatch.food - expectedFeedCost);
+  assert.equal(afterFeed.dragons!.find((d) => d.id === 1)!.xp, (dragon1Before.xp ?? 0) + 25);
+
+  // 8. SWF 4-arg buy command [iIsoID, item_id, x, y]
+  const afterBuy = applyPacketCommands(afterFeed, [{ cmd: 'buy', args: [900, 805, 45, 45] }]);
+  assert.ok(afterBuy.items.some((i) => i.id === 900 && i.item_id === 805 && i.x === 45 && i.y === 45));
+
+  // 9. Claim starter goal
+  const afterGoal = applyPacketCommands(afterBuy, [{ cmd: 'claim_goal', id: 1 }]);
   assert.ok(afterGoal.completedGoals?.includes(1));
 });
 
@@ -216,11 +267,25 @@ test('buildGameConfigPayload includes all 8 islands, valid goals, and complete u
   assert.ok(decos.length >= 15);
   assert.ok(new Set(decos.map((d) => d.min_level)).size >= 5);
 
-  // Verify translation override replaces stale/missing decoration names
+  // Verify translation override replaces stale/missing decoration & island names
   const patchedTrans = applyTranslationOverrides([{ tid_building_805_name: 'Rock' }]) as Array<Record<string, string>>;
   const flatTrans = Object.assign({}, ...patchedTrans);
   assert.equal(flatTrans.tid_building_801_name, 'Garden Bush');
   assert.equal(flatTrans.tid_building_805_name, 'Royal Fountain');
+  assert.equal(flatTrans.tid_island_2, 'Lava Island');
+
+  // Verify Hatchery & Habitat capacity properties and dragon_feed_costs are populated
+  const fullItems = config.items as Array<{ id: number; group_type?: string; collect_xp?: number; properties?: Record<string, unknown> }>;
+  const hatcheryItem = fullItems.find((i) => i.id === 1);
+  assert.equal(hatcheryItem?.properties?.capacity, 1);
+  assert.equal(fullItems.find((i) => i.id === 55)?.properties?.capacity, 2);
+  assert.equal(fullItems.find((i) => i.id === 26)?.properties?.capacity, 2);
+  const feedCosts = config.dragon_feed_costs as Array<{ level: number; food: number }>;
+  assert.equal(feedCosts.length, 40);
+  assert.ok(feedCosts.every((f, idx) => f.level === idx + 1 && f.food > 0));
+  const obstacles = fullItems.filter((i) => i.group_type === 'OBSTACLE');
+  assert.ok(obstacles.length >= 12);
+  assert.ok(obstacles.every((o) => (o.collect_xp ?? 0) > 0 && o.properties?.demolishable === 1));
 
   // Active goals helper
   const state = createInitialPlayerState();
@@ -228,14 +293,21 @@ test('buildGameConfigPayload includes all 8 islands, valid goals, and complete u
   assert.ok(active.length >= 5);
 });
 
-test('buildPlayerInfoPayload serializes full tuples with live dragons', () => {
+test('buildPlayerInfoPayload serializes full tuples, FOR SALE markers, and live dragons', () => {
   const state = createInitialPlayerState();
   const payload = buildPlayerInfoPayload(state);
-  const mapObj = payload.map as { items: Record<string, unknown[]>; ownedDragons: unknown[] };
+  const mapObj = payload.map as { items: Record<string, unknown[]>; ownedDragons: Array<Record<string, unknown>>; nextUid: number };
 
   assert.ok(mapObj.items['1']);
   assert.ok(Array.isArray(mapObj.items['1']));
   assert.equal(mapObj.items['1'].length, 8); // [item_id, x, y, orientation, collected_at, units, attrs, level]
+  assert.equal(mapObj.nextUid, 1000);
+  assert.deepEqual(mapObj.items['501'], [54, 39, 39, 0, 0, [], {}, 1]);
+  assert.deepEqual(mapObj.items['516'], [54, 69, 69, 0, 0, [], {}, 1]);
 
   assert.ok(mapObj.ownedDragons.length >= 4);
+  assert.equal(mapObj.ownedDragons[0].habitatId, 5);
+  assert.equal(mapObj.ownedDragons[1].habitatId, 6);
+  assert.equal(mapObj.ownedDragons[2].habitatId, 7);
+  assert.equal(mapObj.ownedDragons[3].habitatId, 8);
 });

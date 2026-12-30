@@ -1,0 +1,6 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="0030_habitat_water_a_1_ss0.png">
+	<!-- Created with Adobe Flash Professional version 15.0.0.173 -->
+	<!-- http://www.adobe.com/products/flash.html -->
+	<SubTexture name="building0000" x="0" y="0" width="432" height="321" pivotX="0.5" pivotY="4.2"/>
+</TextureAtlas>

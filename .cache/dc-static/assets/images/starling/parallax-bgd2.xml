@@ -1,0 +1,7 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="parallax-bgd2.png">
+	<!-- Created with Adobe Flash Professional version 15.0.0.173 -->
+	<!-- http://www.adobe.com/products/flash.html -->
+	<SubTexture name="bgd30000" x="2" y="2" width="1920" height="550" pivotX="960" pivotY="274.5"/>
+	<SubTexture name="bgd40000" x="2" y="552" width="1920" height="1053" pivotX="960" pivotY="526"/>
+</TextureAtlas>

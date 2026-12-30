@@ -118,58 +118,120 @@ export const EXPANSION_PRICES: Array<{ coins: number; cash: number; neighbors: n
   })),
 ];
 
-// Starter island items: mathematically verified to have zero bounding-box collisions
+// Authentic progressive food cost per dragon level (levels 1..40)
+export const DRAGON_FEED_COSTS: Array<{ level: number; food: number }> = [
+  5, 10, 20, 40, 80, 140, 220, 320, 450, 620,
+  850, 1150, 1500, 1950, 2500, 3200, 4000, 5000, 6200, 7600,
+  9200, 11000, 13000, 15500, 18500, 22000, 26000, 30500, 35500, 41000,
+  47500, 55000, 63500, 73000, 84000, 96000, 110000, 126000, 144000, 165000,
+].map((food, idx) => ({ level: idx + 1, food }));
+
+// 10x10 expansion block layout (Base_sec_5.1.1.swf uses 8p.6$a = 10 tiles per expansion block).
+// Island 1 spans gx in [3..6], gy in [3..6] (world tiles 30..69 x 30..69).
+// Owned starter 3x3 safe zone: expansions [1,2,3,5,6,7,9,10,11] => world tiles 30..59 x 30..59.
+export const EXPANSION_BLOCKS: Array<{ id: number; x: number; y: number; islandID: number }> = [
+  // Island 1 (Starter Island: 4x4 grid of 10x10 blocks)
+  { id: 1, x: 3, y: 3, islandID: 0 },
+  { id: 2, x: 4, y: 3, islandID: 0 },
+  { id: 3, x: 5, y: 3, islandID: 0 },
+  { id: 4, x: 6, y: 3, islandID: 0 },
+  { id: 5, x: 3, y: 4, islandID: 0 },
+  { id: 6, x: 4, y: 4, islandID: 0 },
+  { id: 7, x: 5, y: 4, islandID: 0 },
+  { id: 8, x: 6, y: 4, islandID: 0 },
+  { id: 9, x: 3, y: 5, islandID: 0 },
+  { id: 10, x: 4, y: 5, islandID: 0 },
+  { id: 11, x: 5, y: 5, islandID: 0 },
+  { id: 12, x: 6, y: 5, islandID: 0 },
+  { id: 13, x: 3, y: 6, islandID: 0 },
+  { id: 14, x: 4, y: 6, islandID: 0 },
+  { id: 15, x: 5, y: 6, islandID: 0 },
+  { id: 16, x: 6, y: 6, islandID: 0 },
+  // Island 2 (Lava Island: 4x4 grid)
+  { id: 17, x: 7, y: 2, islandID: 1 },
+  { id: 18, x: 8, y: 2, islandID: 1 },
+  { id: 19, x: 9, y: 2, islandID: 1 },
+  { id: 20, x: 10, y: 2, islandID: 1 },
+  { id: 21, x: 7, y: 3, islandID: 1 },
+  { id: 22, x: 8, y: 3, islandID: 1 },
+  { id: 23, x: 9, y: 3, islandID: 1 },
+  { id: 24, x: 10, y: 3, islandID: 1 },
+  { id: 25, x: 7, y: 4, islandID: 1 },
+  { id: 26, x: 8, y: 4, islandID: 1 },
+  { id: 27, x: 9, y: 4, islandID: 1 },
+  { id: 28, x: 10, y: 4, islandID: 1 },
+  { id: 29, x: 7, y: 5, islandID: 1 },
+  { id: 30, x: 8, y: 5, islandID: 1 },
+  { id: 31, x: 9, y: 5, islandID: 1 },
+  { id: 32, x: 10, y: 5, islandID: 1 },
+];
+
+// Starter island items: mathematically verified inside owned tiles [30..59] x [30..59]
+// with zero footprint collisions (Dragon City anchors at bottom-right [tx-w+1..tx] x [ty-h+1..ty])
+// and avoiding (gx*10+9, gy*10+9) expansion marker corners.
 export const STARTER_ITEMS: PlayerItem[] = [
-  // Incubator / Hatchery (4x4): x: 50, y: 38 (bounds: [50, 53] x [38, 41])
-  { id: 1, item_id: 1, x: 50, y: 38, orientation: 0, level: 1, collected_at: 0 },
-  // Breeding Mountain (4x4): x: 44, y: 38 (bounds: [44, 47] x [38, 41])
+  // Incubator / Hatchery (4x4): anchor (50, 38) -> bounds [47..50] x [35..38]
+  { id: 1, item_id: 1, x: 50, y: 38, orientation: 0, level: 1, collected_at: 0, units: [], attrs: {} },
+  // Breeding Mountain (4x4): anchor (44, 38) -> bounds [41..44] x [35..38]
   { id: 2, item_id: 19, x: 44, y: 38, orientation: 0, level: 1, collected_at: 0 },
-  // Food Farm L1 (3x3): x: 50, y: 44 (bounds: [50, 52] x [44, 46])
-  { id: 3, item_id: 16, x: 50, y: 44, orientation: 0, level: 1, collected_at: 0, attrs: { cp: 0, al: 0 } },
-  // Big Food Farm L2 (3x3): x: 50, y: 48 (bounds: [50, 52] x [48, 50])
-  { id: 4, item_id: 17, x: 50, y: 48, orientation: 0, level: 2, collected_at: 0, attrs: { cp: 0, al: 0 } },
-  // Terra Habitat L1 (4x4): x: 38, y: 44 (bounds: [38, 41] x [44, 47]) - holds Terra Dragon
+  // Food Farm L1 (3x3): anchor (50, 44) -> bounds [48..50] x [42..44], cp is 1-indexed (1 -> 50 food)
+  { id: 3, item_id: 16, x: 50, y: 44, orientation: 0, level: 1, collected_at: 0, attrs: { cp: 1, al: 0 } },
+  // Big Food Farm L2 (3x3): anchor (50, 48) -> bounds [48..50] x [46..48], cp is 1-indexed (2 -> 150 food)
+  { id: 4, item_id: 17, x: 50, y: 48, orientation: 0, level: 2, collected_at: 0, attrs: { cp: 2, al: 0 } },
+  // Terra Habitat L1 (4x4): anchor (38, 44) -> bounds [35..38] x [41..44] - holds Terra Dragon
   { id: 5, item_id: 26, x: 38, y: 44, orientation: 0, level: 1, collected_at: 0, units: [1011], attrs: { d: [1011] } },
-  // Flame Habitat L1 (4x4): x: 44, y: 44 (bounds: [44, 47] x [44, 47]) - holds Flame Dragon
+  // Flame Habitat L1 (4x4): anchor (44, 44) -> bounds [41..44] x [41..44] - holds Flame Dragon
   { id: 6, item_id: 28, x: 44, y: 44, orientation: 0, level: 1, collected_at: 0, units: [1020], attrs: { d: [1020] } },
-  // Sea Habitat L1 (4x4): x: 38, y: 50 (bounds: [38, 41] x [50, 53]) - holds Sea Dragon
+  // Sea Habitat L1 (4x4): anchor (38, 50) -> bounds [35..38] x [47..50] - holds Sea Dragon
   { id: 7, item_id: 30, x: 38, y: 50, orientation: 0, level: 1, collected_at: 0, units: [1033], attrs: { d: [1033] } },
-  // Electric Habitat L1 (4x4): x: 44, y: 50 (bounds: [44, 47] x [50, 53]) - holds Electric Dragon
+  // Electric Habitat L1 (4x4): anchor (44, 50) -> bounds [41..44] x [47..50] - holds Electric Dragon
   { id: 8, item_id: 34, x: 44, y: 50, orientation: 0, level: 1, collected_at: 0, units: [1031], attrs: { d: [1031] } },
-  // Deus Statue (3x3): x: 38, y: 38 (bounds: [38, 40] x [38, 40])
+  // Deus Statue (3x3): anchor (38, 38) -> bounds [36..38] x [36..38]
   { id: 9, item_id: 21, x: 38, y: 38, orientation: 0, level: 1, collected_at: 0 },
-  // Dragonarium (3x3): x: 48, y: 53 (bounds: [48, 50] x [53, 55])
-  { id: 10, item_id: 130, x: 48, y: 53, orientation: 0, level: 1, collected_at: 0 },
-  // Royal Fountain deco (2x2): x: 42, y: 40 (bounds: [42, 43] x [40, 41])
+  // Dragonarium (3x3): anchor (48, 55) -> bounds [46..48] x [53..55]
+  { id: 10, item_id: 130, x: 48, y: 55, orientation: 0, level: 1, collected_at: 0 },
+  // Royal Fountain deco (2x2): anchor (42, 40) -> bounds [41..42] x [39..40]
   { id: 11, item_id: 805, x: 42, y: 40, orientation: 0, level: 1, collected_at: 0 },
-  // Clearable trees, bushes & boulders inside unlocked Starter Island plots
-  // Tree 3 (2x2): x: 54, y: 44 (bounds: [54, 55] x [44, 45])
-  { id: 12, item_id: 736, x: 54, y: 44, orientation: 0, level: 1, collected_at: 0 },
-  // Bush 1 (1x1): x: 41, y: 41 (bounds: [41, 41] x [41, 41])
-  { id: 13, item_id: 734, x: 41, y: 41, orientation: 0, level: 1, collected_at: 0 },
-  // Bush 2 (1x1): x: 42, y: 42 (bounds: [42, 42] x [42, 42])
-  { id: 14, item_id: 735, x: 42, y: 42, orientation: 0, level: 1, collected_at: 0 },
-  // Stone 1 (2x2): x: 48, y: 40 (bounds: [48, 49] x [40, 41])
-  { id: 15, item_id: 729, x: 48, y: 40, orientation: 0, level: 1, collected_at: 0 },
-  // Tree 4 (2x2): x: 54, y: 47 (bounds: [54, 55] x [47, 48])
-  { id: 16, item_id: 737, x: 54, y: 47, orientation: 0, level: 1, collected_at: 0 },
-  // Deus Tree (2x2): x: 52, y: 52 (bounds: [52, 53] x [52, 53])
-  { id: 17, item_id: 789, x: 52, y: 52, orientation: 0, level: 1, collected_at: 0 },
-  // Stone 2 (2x2): x: 42, y: 48 (bounds: [42, 43] x [48, 49])
-  { id: 18, item_id: 730, x: 42, y: 48, orientation: 0, level: 1, collected_at: 0 },
-  // Extra clearable obstacles placed neatly on outer edges of unlocked zones
-  // Stone 3 (2x2): x: 38, y: 42 (bounds: [38, 39] x [42, 43])
-  { id: 19, item_id: 731, x: 38, y: 42, orientation: 0, level: 1, collected_at: 0 },
-  // Bush 1 (1x1): x: 48, y: 44 (bounds: [48, 48] x [44, 44])
-  { id: 20, item_id: 734, x: 48, y: 44, orientation: 0, level: 1, collected_at: 0 },
-  // Bush 2 (1x1): x: 49, y: 45 (bounds: [49, 49] x [45, 45])
-  { id: 21, item_id: 735, x: 49, y: 45, orientation: 0, level: 1, collected_at: 0 },
-  // Tree 3 (2x2): x: 54, y: 38 (bounds: [54, 55] x [38, 39]) - greenery next to Hatchery
-  { id: 22, item_id: 736, x: 54, y: 38, orientation: 0, level: 1, collected_at: 0 },
-  // Deus Emerald Tree (2x2): x: 40, y: 54 (bounds: [40, 41] x [54, 55])
+  // Clearable trees, bushes & boulders spread naturally across Starter Island (never blocking farms!)
+  // Tree 3 (2x2): bounds [54..55] x [43..44]
+  { id: 12, item_id: 736, x: 55, y: 44, orientation: 0, level: 1, collected_at: 0 },
+  // Bush 1 (1x1): [40, 40]
+  { id: 13, item_id: 734, x: 40, y: 40, orientation: 0, level: 1, collected_at: 0 },
+  // Bush 2 (1x1): [40, 45]
+  { id: 14, item_id: 735, x: 40, y: 45, orientation: 0, level: 1, collected_at: 0 },
+  // Stone 1 (2x2): bounds [53..54] x [34..35]
+  { id: 15, item_id: 729, x: 54, y: 35, orientation: 0, level: 1, collected_at: 0 },
+  // Tree 4 (2x2): bounds [54..55] x [47..48]
+  { id: 16, item_id: 737, x: 55, y: 48, orientation: 0, level: 1, collected_at: 0 },
+  // Deus Tree (2x2): bounds [52..53] x [52..53]
+  { id: 17, item_id: 789, x: 53, y: 53, orientation: 0, level: 1, collected_at: 0 },
+  // Stone 2 (2x2): bounds [33..34] x [47..48]
+  { id: 18, item_id: 730, x: 34, y: 48, orientation: 0, level: 1, collected_at: 0 },
+  // Stone 3 (2x2): bounds [33..34] x [36..37]
+  { id: 19, item_id: 731, x: 34, y: 37, orientation: 0, level: 1, collected_at: 0 },
+  // Bush 1 (1x1): [46, 40]
+  { id: 20, item_id: 734, x: 46, y: 40, orientation: 0, level: 1, collected_at: 0 },
+  // Bush 2 (1x1): [51, 51]
+  { id: 21, item_id: 735, x: 51, y: 51, orientation: 0, level: 1, collected_at: 0 },
+  // Tree 3 (2x2): bounds [54..55] x [38..39] - greenery next to Hatchery
+  { id: 22, item_id: 736, x: 55, y: 39, orientation: 0, level: 1, collected_at: 0 },
+  // Deus Emerald Tree (2x2): bounds [39..40] x [53..54]
   { id: 23, item_id: 790, x: 40, y: 54, orientation: 0, level: 1, collected_at: 0 },
-  // Tree 4 (2x2): x: 44, y: 54 (bounds: [44, 45] x [54, 55]) - greenery next to Dragonarium
+  // Tree 4 (2x2): bounds [43..44] x [53..54]
   { id: 24, item_id: 737, x: 44, y: 54, orientation: 0, level: 1, collected_at: 0 },
+  // Outer owned perimeter greenery & rocks (gx=3,5 / gy=3,5)
+  // Tree 3 (2x2): bounds [32..33] x [32..33]
+  { id: 25, item_id: 736, x: 33, y: 33, orientation: 0, level: 1, collected_at: 0 },
+  // Stone 1 (2x2): bounds [46..47] x [31..32]
+  { id: 26, item_id: 729, x: 47, y: 32, orientation: 0, level: 1, collected_at: 0 },
+  // Deus Starlight Tree (2x2): bounds [56..57] x [54..55]
+  { id: 27, item_id: 791, x: 57, y: 55, orientation: 0, level: 1, collected_at: 0 },
+  // Bush 2 (1x1): [56, 42]
+  { id: 28, item_id: 735, x: 56, y: 42, orientation: 0, level: 1, collected_at: 0 },
+  // Stone 2 (2x2): bounds [35..36] x [54..55]
+  { id: 29, item_id: 730, x: 36, y: 55, orientation: 0, level: 1, collected_at: 0 },
+  // Tree 4 (2x2): bounds [41..42] x [32..33]
+  { id: 30, item_id: 737, x: 42, y: 33, orientation: 0, level: 1, collected_at: 0 },
 ];
 
 export const STARTER_DRAGONS: PlayerDragon[] = [
@@ -190,7 +252,8 @@ export function createInitialPlayerState(pid = '100000000000001'): PlayerState {
     cash: 150,
     food: 5000,
     pvpLevel: 1,
-    // Start with the central 3x3 grid unlocked so 7 square lots on Island 1 are purchasable
+    // Central/main 3x3 10x10-tile blocks unlocked (tx 30..59 x ty 30..59).
+    // Adjacent locked plots (4, 8, 12, 13, 14, 15, 16) display FOR SALE signs.
     expansions: [1, 2, 3, 5, 6, 7, 9, 10, 11],
     items: STARTER_ITEMS.map((item) => ({
       ...item,
@@ -218,7 +281,7 @@ export function applyPacketCommands(
       units: item.units ? [...item.units] : undefined,
       attrs: item.attrs ? { ...item.attrs } : undefined,
     })),
-    dragons: state.dragons ? state.dragons.map((d) => ({ ...d })) : [...STARTER_DRAGONS],
+    dragons: state.dragons ? state.dragons.map((d) => ({ ...d })) : STARTER_DRAGONS.map((d) => ({ ...d })),
     completedGoals: state.completedGoals ? [...state.completedGoals] : [],
     gifts: [...state.gifts],
     updatedAt: nowSec,
@@ -237,6 +300,11 @@ export function applyPacketCommands(
     34: 35, // Electric Habitat 1 -> 2
   };
 
+  const ensureDragonList = () => {
+    if (!next.dragons) next.dragons = [];
+    return next.dragons;
+  };
+
   for (const entry of commands) {
     const cmd = (entry.cmd ?? entry.command ?? '').toLowerCase();
     const args = Array.isArray(entry.args) ? entry.args : [];
@@ -244,10 +312,12 @@ export function applyPacketCommands(
 
     if (cmd === 'activate' || cmd === 'start_farm' || cmd === 'grow_food' || cmd === 'plant' || cmd === 'farm_grow') {
       const targetId = Number(entry.id ?? args[0]);
-      const cropIdxRaw = Number(args[1] ?? entry.amount ?? 0);
-      const cropIdx = Number.isFinite(cropIdxRaw)
-        ? Math.max(0, Math.min(FOOD_COLLECT_VALUES.length - 1, cropIdxRaw))
-        : 0;
+      // SWF sends 1-indexed cp (1..9). Treat 0 as 1 so collect_farm always maps to a valid tier.
+      const rawCp = Number(args[1] ?? entry.amount ?? 1);
+      const cp = Number.isFinite(rawCp) && rawCp >= 1
+        ? Math.min(FOOD_COLLECT_VALUES.length, Math.floor(rawCp))
+        : 1;
+      const cropIdx = cp - 1;
       const target = next.items.find((item) => item.id === targetId);
       const cost = FOOD_COLLECT_PRICES[cropIdx] ?? 50;
       if (target) {
@@ -255,35 +325,53 @@ export function applyPacketCommands(
           next.gold -= cost;
         }
         target.collected_at = nowSec;
-        target.attrs = { ...(target.attrs ?? {}), cp: cropIdx, al: 1 };
+        target.attrs = { ...(target.attrs ?? {}), cp, al: 0 };
       }
     } else if (cmd === 'collect_farm' || cmd.includes('harvest') || cmd.includes('collect_food')) {
       const targetId = Number(entry.id ?? args[0]);
       const target = next.items.find((item) => item.id === targetId);
-      const cropIdxRaw = target?.attrs && typeof target.attrs.cp === 'number'
-        ? target.attrs.cp
-        : Number(args[1] ?? 0);
-      const cropIdx = Number.isFinite(cropIdxRaw)
-        ? Math.max(0, Math.min(FOOD_COLLECT_VALUES.length - 1, cropIdxRaw))
-        : 0;
-      const fallbackFood = FOOD_COLLECT_VALUES[cropIdx] ?? 150;
+      const attrCp = target?.attrs && typeof target.attrs.cp === 'number' ? target.attrs.cp : 0;
+      const rawCp = attrCp >= 1 ? attrCp : Number(args[1] ?? 1);
+      const cp = Number.isFinite(rawCp) && rawCp >= 1
+        ? Math.min(FOOD_COLLECT_VALUES.length, Math.floor(rawCp))
+        : 1;
+      const cropIdx = cp - 1;
+      const fallbackFood = FOOD_COLLECT_VALUES[cropIdx] ?? 50;
       const fallbackXp = FOOD_COLLECT_XP[cropIdx] ?? 25;
       const amount = Number(entry.amount ?? fallbackFood);
       next.food += Number.isFinite(amount) && amount > 0 ? amount : fallbackFood;
       next.xp += fallbackXp;
       if (target) {
         target.collected_at = nowSec;
-        target.attrs = { ...(target.attrs ?? {}), cp: cropIdx, al: 0 };
+        target.attrs = { ...(target.attrs ?? {}), cp: 0, al: 0 };
+      }
+    } else if (cmd.includes('collect_obstacle')) {
+      const targetId = Number(entry.id ?? args[0]);
+      const target = next.items.find((item) => item.id === targetId);
+      next.xp += 25;
+      next.gold += 50;
+      if (target) {
+        target.collected_at = nowSec;
       }
     } else if (cmd.includes('collect') || cmd === 'collect_gold' || cmd === 'collect_habitat') {
       const targetId = Number(entry.id ?? args[0]);
       const target = next.items.find((item) => item.id === targetId);
-      const amount = Number(entry.amount ?? 120);
+      const amount = Number(entry.amount ?? args[1] ?? 120);
       next.gold += Number.isFinite(amount) && amount > 0 ? amount : 120;
       if (target) {
         target.collected_at = nowSec;
       }
-    } else if (cmd === 'expand' || cmd === 'buy_expansion' || cmd === 'expand_island' || cmd.includes('expand')) {
+    } else if (cmd === 'expand_cash') {
+      const requestedId = Number(entry.id ?? args[0]);
+      const expId = Number.isFinite(requestedId) && requestedId >= 1 && requestedId <= 32 ? requestedId : 0;
+      if (expId && !next.expansions.includes(expId)) {
+        const cashCost = EXPANSION_PRICES[expId - 1]?.cash ?? 5;
+        if (next.cash >= cashCost) next.cash -= cashCost;
+        next.expansions.push(expId);
+        next.expansions.sort((a, b) => a - b);
+        next.xp += 100;
+      }
+    } else if (cmd === 'expand' || cmd === 'expand_gold' || cmd === 'buy_expansion' || cmd === 'expand_island' || cmd.includes('expand')) {
       const requestedId = Number(entry.id ?? args[0]);
       let expId = Number.isFinite(requestedId) && requestedId >= 1 && requestedId <= 32
         ? requestedId
@@ -305,11 +393,125 @@ export function applyPacketCommands(
         next.expansions.sort((a, b) => a - b);
         next.xp += 100;
       }
+    } else if (cmd === 'buy_egg') {
+      // SWF sends args: [dragonInstanceId, dragonItemId, 0]
+      const dragons = ensureDragonList();
+      const rawInstId = Number(args[0] ?? entry.id);
+      const rawItemId = Number(entry.item_id ?? args[1] ?? 1011);
+      const nextDragonId = Number.isFinite(rawInstId) && rawInstId > 0
+        ? rawInstId
+        : dragons.reduce((max, d) => Math.max(max, d.id), 0) + 1;
+      const itemId = Number.isFinite(rawItemId) && rawItemId > 0 ? rawItemId : 1011;
+      if (!dragons.some((d) => d.id === nextDragonId)) {
+        dragons.push({ id: nextDragonId, item_id: itemId, level: 1, xp: 0, in_habitat: 0 });
+      }
+      const hatchery = next.items.find((i) => i.item_id === 1 || i.item_id === 55 || i.item_id === 56 || i.item_id === 57 || i.item_id === 288);
+      if (hatchery) {
+        const units = Array.isArray(hatchery.units) ? [...hatchery.units] : [];
+        if (!units.includes(itemId)) units.push(itemId);
+        hatchery.units = units;
+        hatchery.collected_at = nowSec;
+      }
+      next.xp += 20;
+    } else if (cmd === 'hatch_egg' || cmd === 'place_stored_egg' || cmd === 'place_stored_dragon') {
+      // SWF sends args: [dragonInstanceId, habitatId, ...]
+      const dragons = ensureDragonList();
+      const dragonId = Number(args[0] ?? entry.id);
+      const habitatId = Number(args[1] ?? 0);
+      const dragon = dragons.find((d) => d.id === dragonId);
+      const hatchery = next.items.find((i) => i.item_id === 1 || i.item_id === 55 || i.item_id === 56 || i.item_id === 57 || i.item_id === 288);
+      if (dragon && habitatId > 0) {
+        dragon.in_habitat = habitatId;
+        const habitat = next.items.find((i) => i.id === habitatId);
+        if (habitat) {
+          const units = Array.isArray(habitat.units) ? [...habitat.units] : [];
+          units.push(dragon.item_id);
+          habitat.units = units;
+          habitat.attrs = { ...(habitat.attrs ?? {}), d: units };
+        }
+        if (hatchery && Array.isArray(hatchery.units)) {
+          const idx = hatchery.units.indexOf(dragon.item_id);
+          if (idx >= 0) hatchery.units.splice(idx, 1);
+        }
+        next.xp += 40;
+      }
+    } else if (cmd === 'move_dragon') {
+      const dragons = ensureDragonList();
+      const dragonId = Number(args[0] ?? entry.id);
+      const targetHabitatId = Number(args[1] ?? 0);
+      const dragon = dragons.find((d) => d.id === dragonId);
+      if (dragon && targetHabitatId > 0) {
+        const oldHab = next.items.find((i) => i.id === dragon.in_habitat);
+        if (oldHab && Array.isArray(oldHab.units)) {
+          const idx = oldHab.units.indexOf(dragon.item_id);
+          if (idx >= 0) oldHab.units.splice(idx, 1);
+        }
+        dragon.in_habitat = targetHabitatId;
+        const newHab = next.items.find((i) => i.id === targetHabitatId);
+        if (newHab) {
+          const units = Array.isArray(newHab.units) ? [...newHab.units] : [];
+          units.push(dragon.item_id);
+          newHab.units = units;
+          newHab.attrs = { ...(newHab.attrs ?? {}), d: units };
+        }
+      }
+    } else if (cmd === 'sell_dragon' || cmd === 'sell_egg') {
+      const dragons = ensureDragonList();
+      const dragonId = Number(args[0] ?? entry.id);
+      const idx = dragons.findIndex((d) => d.id === dragonId);
+      if (idx >= 0) {
+        const removed = dragons[idx];
+        dragons.splice(idx, 1);
+        const owner = next.items.find((i) => i.id === removed.in_habitat);
+        if (owner && Array.isArray(owner.units)) {
+          const ui = owner.units.indexOf(removed.item_id);
+          if (ui >= 0) owner.units.splice(ui, 1);
+        }
+        next.gold += 100;
+      }
+    } else if (cmd === 'feed_dragon' || cmd.includes('feed')) {
+      const dragons = ensureDragonList();
+      const targetId = Number(entry.id ?? args[0]);
+      const targetDragon = Number.isFinite(targetId) && targetId > 0
+        ? dragons.find((d) => d.id === targetId)
+        : dragons[0];
+      const levelIdx = Math.max(0, Math.min(DRAGON_FEED_COSTS.length - 1, (targetDragon?.level ?? 1) - 1));
+      const feedCost = DRAGON_FEED_COSTS[levelIdx]?.food ?? 50;
+      if (next.food >= feedCost) {
+        next.food -= feedCost;
+        next.xp += 25;
+        if (targetDragon) {
+          targetDragon.xp = (targetDragon.xp ?? 0) + 25;
+          if (targetDragon.xp >= targetDragon.level * 100 && targetDragon.level < 40) {
+            targetDragon.level += 1;
+          }
+        }
+      }
     } else if (cmd.includes('buy') || cmd.includes('build') || cmd === 'add_item') {
-      const itemId = Number(entry.item_id ?? args[0] ?? 1000);
-      const nextId = next.items.reduce((max, item) => Math.max(max, item.id), 0) + 1;
-      const x = Number(entry.x ?? args[1] ?? 50);
-      const y = Number(entry.y ?? args[2] ?? 50);
+      // SWF sends [iIsoID, item_id, x, y]; test payloads may send { item_id, x, y } or [item_id, x, y].
+      let itemId: number;
+      let nextId: number;
+      let x: number;
+      let y: number;
+      if (entry.item_id !== undefined) {
+        itemId = Number(entry.item_id);
+        nextId = entry.id !== undefined ? Number(entry.id) : next.items.reduce((max, item) => Math.max(max, item.id), 0) + 1;
+        x = Number(entry.x ?? args[1] ?? 50);
+        y = Number(entry.y ?? args[2] ?? 50);
+      } else if (args.length >= 4) {
+        nextId = Number(args[0]);
+        itemId = Number(args[1]);
+        x = Number(args[2]);
+        y = Number(args[3]);
+      } else {
+        itemId = Number(args[0] ?? 1000);
+        nextId = next.items.reduce((max, item) => Math.max(max, item.id), 0) + 1;
+        x = Number(entry.x ?? args[1] ?? 50);
+        y = Number(entry.y ?? args[2] ?? 50);
+      }
+      if (!Number.isFinite(nextId) || nextId <= 0 || next.items.some((i) => i.id === nextId)) {
+        nextId = next.items.reduce((max, item) => Math.max(max, item.id), 0) + 1;
+      }
       next.items.push({
         id: nextId,
         item_id: Number.isFinite(itemId) ? itemId : 1000,
@@ -318,6 +520,8 @@ export function applyPacketCommands(
         orientation: 0,
         level: 1,
         collected_at: nowSec,
+        units: [],
+        attrs: itemId === 16 || itemId === 17 || itemId === 18 ? { cp: 0, al: 0 } : {},
       });
       next.xp += 15;
     } else if (cmd.includes('upgrade')) {
@@ -332,34 +536,23 @@ export function applyPacketCommands(
           next.xp += 50;
         }
       }
-    } else if (cmd.includes('clean') || cmd.includes('clear')) {
+    } else if (cmd === 'dragon_obstacles_start_clear') {
+      const targetId = Number(entry.id ?? args[0]);
+      const target = next.items.find((item) => item.id === targetId);
+      if (target) {
+        target.collected_at = nowSec;
+      }
+    } else if (cmd === 'dragon_obstacles_end_clear' || cmd.includes('clean') || cmd.includes('clear')) {
       const targetId = Number(entry.id ?? args[0]);
       next.items = next.items.filter((item) => item.id !== targetId);
       next.xp += 25;
       next.gold += 50;
-    } else if (cmd.includes('speed_up') || cmd === 'finish') {
+    } else if (cmd === 'dragon_obstacles_speed_up_clear' || cmd === 'speed_hatch' || cmd === 'speed_breeding' || cmd.includes('speed_up') || cmd === 'finish') {
       const targetId = Number(entry.id ?? args[0]);
       const target = next.items.find((item) => item.id === targetId);
       if (target) {
         target.collected_at = nowSec - 86400;
         if (next.cash > 0) next.cash -= 1;
-      }
-    } else if (cmd.includes('feed')) {
-      if (next.food >= 50) {
-        next.food -= 50;
-        next.xp += 25;
-        if (next.dragons && next.dragons.length > 0) {
-          const targetId = Number(entry.id ?? args[0]);
-          const targetDragon = Number.isFinite(targetId) && targetId > 0
-            ? next.dragons.find((d) => d.id === targetId)
-            : next.dragons[0];
-          if (targetDragon) {
-            targetDragon.xp = (targetDragon.xp ?? 0) + 25;
-            if (targetDragon.xp >= targetDragon.level * 100) {
-              targetDragon.level += 1;
-            }
-          }
-        }
       }
     } else if (cmd.includes('claim_goal') || cmd.includes('claim_mission')) {
       const goalId = Number(entry.id ?? args[0] ?? 1);
@@ -589,7 +782,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 1, building_level: 1, enabled: 1, scale: 1 },
+        properties: { unlock_level: 1, building_level: 1, capacity: 1, max_dragons: 1, incubator: 1, enabled: 1, scale: 1 },
       },
       {
         id: 55,
@@ -630,7 +823,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 5, building_level: 2, enabled: 1, scale: 1 },
+        properties: { unlock_level: 5, building_level: 2, capacity: 2, max_dragons: 2, incubator: 1, enabled: 1, scale: 1 },
       },
       {
         id: 56,
@@ -671,7 +864,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 10, building_level: 3, enabled: 1, scale: 1 },
+        properties: { unlock_level: 10, building_level: 3, capacity: 3, max_dragons: 3, incubator: 1, enabled: 1, scale: 1 },
       },
       {
         id: 57,
@@ -712,7 +905,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 15, building_level: 4, enabled: 1, scale: 1 },
+        properties: { unlock_level: 15, building_level: 4, capacity: 4, max_dragons: 4, incubator: 1, enabled: 1, scale: 1 },
       },
       {
         id: 288,
@@ -753,7 +946,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 20, building_level: 5, enabled: 1, scale: 1 },
+        properties: { unlock_level: 20, building_level: 5, capacity: 5, max_dragons: 5, incubator: 1, enabled: 1, scale: 1 },
       },
 
       // ==========================================
@@ -880,7 +1073,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 8, max_dragons: 5, production_cap: 1000, enabled: 1, scale: 1 },
+        properties: { unlock_level: 8, capacity: 5, max_dragons: 5, max_gold: 1000, max_dragon_level: 40, production_cap: 1000, habitat: 1, collectable: 1, enabled: 1, scale: 1 },
       },
       {
         id: 130,
@@ -966,7 +1159,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 1, building_level: 1, production_cap: 100, enabled: 1, scale: 1 },
+        properties: { unlock_level: 1, building_level: 1, production_cap: 100, collectable: 1, enabled: 1, scale: 1 },
       },
       {
         id: 17,
@@ -1007,7 +1200,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 8, building_level: 2, production_cap: 500, enabled: 1, scale: 1 },
+        properties: { unlock_level: 8, building_level: 2, production_cap: 500, collectable: 1, enabled: 1, scale: 1 },
       },
       {
         id: 18,
@@ -1048,7 +1241,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 15, building_level: 3, production_cap: 2500, enabled: 1, scale: 1 },
+        properties: { unlock_level: 15, building_level: 3, production_cap: 2500, collectable: 1, enabled: 1, scale: 1 },
       },
 
       // ==========================================
@@ -1094,7 +1287,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 1, max_dragons: 1, attribute: 'e', production_cap: 500, building_level: 1, enabled: 1, scale: 1 },
+        properties: { unlock_level: 1, capacity: 2, max_dragons: 2, max_gold: 500, max_dragon_level: 40, attribute: 'e', production_cap: 500, building_level: 1, habitat: 1, collectable: 1, enabled: 1, scale: 1 },
       },
       {
         id: 27,
@@ -1135,7 +1328,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 5, max_dragons: 2, attribute: 'e', production_cap: 2000, building_level: 2, enabled: 1, scale: 1 },
+        properties: { unlock_level: 5, capacity: 4, max_dragons: 4, max_gold: 2000, max_dragon_level: 40, attribute: 'e', production_cap: 2000, building_level: 2, habitat: 1, collectable: 1, enabled: 1, scale: 1 },
       },
 
       // Flame Habitats (28 -> 29)
@@ -1178,7 +1371,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 1, max_dragons: 1, attribute: 'f', production_cap: 650, building_level: 1, enabled: 1, scale: 1 },
+        properties: { unlock_level: 1, capacity: 2, max_dragons: 2, max_gold: 650, max_dragon_level: 40, attribute: 'f', production_cap: 650, building_level: 1, habitat: 1, collectable: 1, enabled: 1, scale: 1 },
       },
       {
         id: 29,
@@ -1219,7 +1412,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 6, max_dragons: 2, attribute: 'f', production_cap: 2500, building_level: 2, enabled: 1, scale: 1 },
+        properties: { unlock_level: 6, capacity: 4, max_dragons: 4, max_gold: 2500, max_dragon_level: 40, attribute: 'f', production_cap: 2500, building_level: 2, habitat: 1, collectable: 1, enabled: 1, scale: 1 },
       },
 
       // Sea Habitats (30 -> 31)
@@ -1262,7 +1455,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 1, max_dragons: 1, attribute: 'w', production_cap: 1000, building_level: 1, enabled: 1, scale: 1 },
+        properties: { unlock_level: 1, capacity: 2, max_dragons: 2, max_gold: 1000, max_dragon_level: 40, attribute: 'w', production_cap: 1000, building_level: 1, habitat: 1, collectable: 1, enabled: 1, scale: 1 },
       },
       {
         id: 31,
@@ -1303,7 +1496,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 7, max_dragons: 2, attribute: 'w', production_cap: 3500, building_level: 2, enabled: 1, scale: 1 },
+        properties: { unlock_level: 7, capacity: 4, max_dragons: 4, max_gold: 3500, max_dragon_level: 40, attribute: 'w', production_cap: 3500, building_level: 2, habitat: 1, collectable: 1, enabled: 1, scale: 1 },
       },
 
       // Electric Habitats (34 -> 35)
@@ -1346,7 +1539,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 3, max_dragons: 1, attribute: 'el', production_cap: 2000, building_level: 1, enabled: 1, scale: 1 },
+        properties: { unlock_level: 3, capacity: 2, max_dragons: 2, max_gold: 2000, max_dragon_level: 40, attribute: 'el', production_cap: 2000, building_level: 1, habitat: 1, collectable: 1, enabled: 1, scale: 1 },
       },
       {
         id: 35,
@@ -1387,7 +1580,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 9, max_dragons: 2, attribute: 'el', production_cap: 7500, building_level: 2, enabled: 1, scale: 1 },
+        properties: { unlock_level: 9, capacity: 4, max_dragons: 4, max_gold: 7500, max_dragon_level: 40, attribute: 'el', production_cap: 7500, building_level: 2, habitat: 1, collectable: 1, enabled: 1, scale: 1 },
       },
 
       // ==========================================
@@ -1414,7 +1607,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         activation: 0,
         collect: 0,
         collect_type: 'g',
-        collect_xp: 0,
+        collect_xp: 5,
         upgrades_to: 0,
         velocity: 0,
         display_order: 30,
@@ -1432,7 +1625,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 1, enabled: 1, scale: 1 },
+        properties: { unlock_level: 1, enabled: 1, scale: 1, demolishable: 1, bulldozable: 1 },
       },
       {
         id: 735,
@@ -1455,7 +1648,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         activation: 0,
         collect: 0,
         collect_type: 'g',
-        collect_xp: 0,
+        collect_xp: 10,
         upgrades_to: 0,
         velocity: 0,
         display_order: 31,
@@ -1473,7 +1666,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 1, enabled: 1, scale: 1 },
+        properties: { unlock_level: 1, enabled: 1, scale: 1, demolishable: 1, bulldozable: 1 },
       },
       {
         id: 736,
@@ -1496,7 +1689,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         activation: 0,
         collect: 0,
         collect_type: 'g',
-        collect_xp: 0,
+        collect_xp: 15,
         upgrades_to: 0,
         velocity: 0,
         display_order: 32,
@@ -1514,7 +1707,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 1, enabled: 1, scale: 1 },
+        properties: { unlock_level: 1, enabled: 1, scale: 1, demolishable: 1, bulldozable: 1 },
       },
       {
         id: 737,
@@ -1537,7 +1730,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         activation: 0,
         collect: 0,
         collect_type: 'g',
-        collect_xp: 0,
+        collect_xp: 30,
         upgrades_to: 0,
         velocity: 0,
         display_order: 33,
@@ -1555,7 +1748,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 1, enabled: 1, scale: 1 },
+        properties: { unlock_level: 1, enabled: 1, scale: 1, demolishable: 1, bulldozable: 1 },
       },
       {
         id: 789,
@@ -1578,7 +1771,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         activation: 0,
         collect: 0,
         collect_type: 'g',
-        collect_xp: 0,
+        collect_xp: 50,
         upgrades_to: 0,
         velocity: 0,
         display_order: 34,
@@ -1596,7 +1789,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 1, enabled: 1, scale: 1 },
+        properties: { unlock_level: 1, enabled: 1, scale: 1, demolishable: 1, bulldozable: 1 },
       },
       {
         id: 729,
@@ -1619,7 +1812,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         activation: 0,
         collect: 0,
         collect_type: 'g',
-        collect_xp: 0,
+        collect_xp: 25,
         upgrades_to: 0,
         velocity: 0,
         display_order: 35,
@@ -1637,7 +1830,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 1, enabled: 1, scale: 1 },
+        properties: { unlock_level: 1, enabled: 1, scale: 1, demolishable: 1, bulldozable: 1 },
       },
       {
         id: 730,
@@ -1660,7 +1853,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         activation: 0,
         collect: 0,
         collect_type: 'g',
-        collect_xp: 0,
+        collect_xp: 35,
         upgrades_to: 0,
         velocity: 0,
         display_order: 36,
@@ -1678,7 +1871,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 1, enabled: 1, scale: 1 },
+        properties: { unlock_level: 1, enabled: 1, scale: 1, demolishable: 1, bulldozable: 1 },
       },
       // Additional verified S3 clearable obstacles & special buildings
       {
@@ -1702,7 +1895,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         activation: 0,
         collect: 0,
         collect_type: 'g',
-        collect_xp: 0,
+        collect_xp: 20,
         upgrades_to: 0,
         velocity: 0,
         display_order: 37,
@@ -1720,7 +1913,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 1, enabled: 1, scale: 1 },
+        properties: { unlock_level: 1, enabled: 1, scale: 1, demolishable: 1, bulldozable: 1 },
       },
       {
         id: 732,
@@ -1743,7 +1936,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         activation: 0,
         collect: 0,
         collect_type: 'g',
-        collect_xp: 0,
+        collect_xp: 30,
         upgrades_to: 0,
         velocity: 0,
         display_order: 38,
@@ -1761,7 +1954,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 1, enabled: 1, scale: 1 },
+        properties: { unlock_level: 1, enabled: 1, scale: 1, demolishable: 1, bulldozable: 1 },
       },
       {
         id: 733,
@@ -1784,7 +1977,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         activation: 0,
         collect: 0,
         collect_type: 'g',
-        collect_xp: 0,
+        collect_xp: 45,
         upgrades_to: 0,
         velocity: 0,
         display_order: 39,
@@ -1802,7 +1995,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 1, enabled: 1, scale: 1 },
+        properties: { unlock_level: 1, enabled: 1, scale: 1, demolishable: 1, bulldozable: 1 },
       },
       {
         id: 790,
@@ -1825,7 +2018,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         activation: 0,
         collect: 0,
         collect_type: 'g',
-        collect_xp: 0,
+        collect_xp: 60,
         upgrades_to: 0,
         velocity: 0,
         display_order: 40,
@@ -1843,7 +2036,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 1, enabled: 1, scale: 1 },
+        properties: { unlock_level: 1, enabled: 1, scale: 1, demolishable: 1, bulldozable: 1 },
       },
       {
         id: 791,
@@ -1866,7 +2059,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         activation: 0,
         collect: 0,
         collect_type: 'g',
-        collect_xp: 0,
+        collect_xp: 75,
         upgrades_to: 0,
         velocity: 0,
         display_order: 41,
@@ -1884,7 +2077,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: { unlock_level: 1, enabled: 1, scale: 1 },
+        properties: { unlock_level: 1, enabled: 1, scale: 1, demolishable: 1, bulldozable: 1 },
       },
       {
         id: 22,
@@ -2034,7 +2227,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_sell_prices: [],
         multiple_xp: [],
         multiple_build_time: [],
-        properties: {},
+        properties: { walkable: 1, enabled: 1, scale: 1 },
       },
 
       // ==========================================
@@ -2289,7 +2482,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
           name_mobile: 'Starter Island',
           name_canvas: 'Starter Island',
           position_canvas: [16, -25],
-          price_canvas: 0,
+          price_canvas: null,
           popup_background: '',
           popup_description: '',
           min_level: 1,
@@ -2303,7 +2496,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
           name_mobile: 'Lava Island',
           name_canvas: 'Lava Island',
           position_canvas: [735, -580],
-          price_canvas: 25000,
+          price_canvas: null,
           popup_background: '',
           popup_description: '',
           min_level: 2,
@@ -2317,7 +2510,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
           name_mobile: 'Ice Island',
           name_canvas: 'Ice Island',
           position_canvas: [1386, -50],
-          price_canvas: 75000,
+          price_canvas: null,
           popup_background: '',
           popup_description: '',
           min_level: 6,
@@ -2331,7 +2524,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
           name_mobile: 'Desert Island',
           name_canvas: 'Desert Island',
           position_canvas: [755, 485],
-          price_canvas: 150000,
+          price_canvas: null,
           popup_background: '',
           popup_description: '',
           min_level: 10,
@@ -2345,7 +2538,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
           name_mobile: 'Skull Island',
           name_canvas: 'Skull Island',
           position_canvas: [1235, 695],
-          price_canvas: 300000,
+          price_canvas: null,
           popup_background: '',
           popup_description: '',
           min_level: 14,
@@ -2359,7 +2552,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
           name_mobile: 'Moon Island',
           name_canvas: 'Moon Island',
           position_canvas: [2220, 420],
-          price_canvas: 500000,
+          price_canvas: null,
           popup_background: '',
           popup_description: '',
           min_level: 18,
@@ -2373,7 +2566,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
           name_mobile: 'Future Island',
           name_canvas: 'Future Island',
           position_canvas: [619, 1194],
-          price_canvas: 1000000,
+          price_canvas: null,
           popup_background: '',
           popup_description: '',
           min_level: 22,
@@ -2387,7 +2580,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
           name_mobile: 'Rune Island',
           name_canvas: 'Rune Island',
           position_canvas: [-182, 852],
-          price_canvas: 2000000,
+          price_canvas: null,
           popup_background: '',
           popup_description: '',
           min_level: 26,
@@ -2396,43 +2589,8 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
       ],
       premium_island_gifts: [],
     },
-    // Expansions for Island 1 (1..16) and Island 2 (17..32)
-    expansions: [
-      // Island 1 (4x4 expansion blocks)
-      { id: 1, x: 38, y: 38, islandID: 0 },
-      { id: 2, x: 44, y: 38, islandID: 0 },
-      { id: 3, x: 50, y: 38, islandID: 0 },
-      { id: 4, x: 56, y: 38, islandID: 0 },
-      { id: 5, x: 38, y: 44, islandID: 0 },
-      { id: 6, x: 44, y: 44, islandID: 0 },
-      { id: 7, x: 50, y: 44, islandID: 0 },
-      { id: 8, x: 56, y: 44, islandID: 0 },
-      { id: 9, x: 38, y: 50, islandID: 0 },
-      { id: 10, x: 44, y: 50, islandID: 0 },
-      { id: 11, x: 50, y: 50, islandID: 0 },
-      { id: 12, x: 56, y: 50, islandID: 0 },
-      { id: 13, x: 38, y: 56, islandID: 0 },
-      { id: 14, x: 44, y: 56, islandID: 0 },
-      { id: 15, x: 50, y: 56, islandID: 0 },
-      { id: 16, x: 56, y: 56, islandID: 0 },
-      // Island 2 (Lava Island)
-      { id: 17, x: 70, y: 20, islandID: 1 },
-      { id: 18, x: 76, y: 20, islandID: 1 },
-      { id: 19, x: 82, y: 20, islandID: 1 },
-      { id: 20, x: 88, y: 20, islandID: 1 },
-      { id: 21, x: 70, y: 26, islandID: 1 },
-      { id: 22, x: 76, y: 26, islandID: 1 },
-      { id: 23, x: 82, y: 26, islandID: 1 },
-      { id: 24, x: 88, y: 26, islandID: 1 },
-      { id: 25, x: 70, y: 32, islandID: 1 },
-      { id: 26, x: 76, y: 32, islandID: 1 },
-      { id: 27, x: 82, y: 32, islandID: 1 },
-      { id: 28, x: 88, y: 32, islandID: 1 },
-      { id: 29, x: 70, y: 38, islandID: 1 },
-      { id: 30, x: 76, y: 38, islandID: 1 },
-      { id: 31, x: 82, y: 38, islandID: 1 },
-      { id: 32, x: 88, y: 38, islandID: 1 },
-    ],
+    // 10x10 expansion blocks matching Base_sec_5.1.1.swf (8p.6$a = 10)
+    expansions: EXPANSION_BLOCKS,
     expansion_prices: EXPANSION_PRICES,
     subcategories: [],
     skills: [],
@@ -2503,7 +2661,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
     dragon_card_prizes: [],
     offer_discount: [],
     deus_vault: {},
-    dragon_feed_costs: [],
+    dragon_feed_costs: DRAGON_FEED_COSTS,
     sale_offers: [],
     sanctuary_breeding: {
       general_config: {
@@ -2940,6 +3098,19 @@ export function applyTranslationOverrides(raw: unknown): unknown {
       if (item.description) overrides.set(`tid_building_${item.id}_description`, item.description);
     }
   }
+  const islandNames: Record<string, string> = {
+    tid_island_1: 'Starter Island',
+    tid_island_2: 'Lava Island',
+    tid_island_3: 'Ice Island',
+    tid_island_4: 'Desert Island',
+    tid_island_5: 'Skull Island',
+    tid_island_6: 'Moon Island',
+    tid_island_7: 'Future Island',
+    tid_island_8: 'Rune Island',
+  };
+  for (const [k, v] of Object.entries(islandNames)) {
+    overrides.set(k, v);
+  }
   const seen = new Set<string>();
   const patched = raw.map((entry) => {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
@@ -2990,16 +3161,27 @@ export function buildPlayerInfoPayload(state: PlayerState): Record<string, unkno
     completed_tutorial: 1,
   };
 
-  const dragonsList = (state.dragons ?? STARTER_DRAGONS).map((d) => ({
-    id: d.id,
-    type: d.item_id,
-    item_id: d.item_id,
-    level: d.level,
-    xp: d.xp ?? 100,
-    in_habitat: d.in_habitat ?? 0,
-    name: d.item_id === 1011 ? 'Rocky' : d.item_id === 1020 ? 'Blaze' : d.item_id === 1033 ? 'Splash' : 'Sparky',
-    skin: 0,
-  }));
+  const hatcheryBuilding = state.items.find((i) => i.item_id === 1 || i.item_id === 55 || i.item_id === 56 || i.item_id === 57 || i.item_id === 288);
+  const hatcheryUid = hatcheryBuilding?.id ?? 1;
+  let hatcherySlotIdx = 0;
+  const dragonsList = (state.dragons ?? STARTER_DRAGONS).map((d) => {
+    const habId = d.in_habitat ?? 0;
+    const isEgg = habId === 0;
+    const slot = isEgg ? hatcherySlotIdx++ : 0;
+    return {
+      id: d.id,
+      type: d.item_id,
+      item_id: d.item_id,
+      level: d.level,
+      xp: d.xp ?? 100,
+      habitatId: habId,
+      in_habitat: habId,
+      hatcheryUid: isEgg ? hatcheryUid : 0,
+      hatcherySlot: slot,
+      name: d.item_id === 1011 ? 'Rocky' : d.item_id === 1020 ? 'Blaze' : d.item_id === 1033 ? 'Splash' : 'Sparky',
+      skin: 0,
+    };
+  });
 
   // Full item tuple: [item_id, x, y, orientation, collected_at, units, attrs, level]
   const itemsMap: Record<string, unknown[]> = {};
@@ -3015,13 +3197,20 @@ export function buildPlayerInfoPayload(state: PlayerState): Record<string, unkno
       item.level ?? 1,
     ];
   }
+  // Inject Island 1 expansion tile markers (item_id 54, category_id 8) at (gx*10+9, gy*10+9)
+  // so 0!y activates TileCover on locked plots and renders clickable FOR SALE signs.
+  for (const exp of EXPANSION_BLOCKS) {
+    if (exp.islandID === 0) {
+      itemsMap[String(500 + exp.id)] = [54, exp.x * 10 + 9, exp.y * 10 + 9, 0, 0, [], {}, 1];
+    }
+  }
 
   return {
     result: 'ok',
     timestamp: now,
     canvas_only: 0,
     sGiftUsers: [],
-    nextUid: { building: 100 },
+    nextUid: { building: 1000 },
     playerInfo: {
       ...profile,
       dragons: dragonsList,
@@ -3154,7 +3343,7 @@ export function buildPlayerInfoPayload(state: PlayerState): Record<string, unkno
       resourceAlliesMarket: [],
       islandNumber: 1,
       ownedDragons: dragonsList,
-      nextUid: 100,
+      nextUid: 1000,
     },
     goals: {
       completedGoals: state.completedGoals ?? [],

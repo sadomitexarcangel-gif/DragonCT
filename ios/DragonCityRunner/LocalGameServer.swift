@@ -920,11 +920,17 @@ final class LocalGameServer {
       let now = Int(Date().timeIntervalSince1970)
       payload["timestamp"] = now
 
+      let hatcheryIds: Set<Int> = [1, 55, 56, 57, 288]
+      let hatcheryUid: Int = ((playerState["items"] as? [[String: Any]])?
+        .first(where: { hatcheryIds.contains(asInt($0["item_id"]) ?? 0) })
+        .flatMap { asInt($0["id"]) }) ?? 1
+      var hatcherySlotIdx = 0
+
       let dragonsList: [[String: Any]]
       if let stateDragons = playerState["dragons"] as? [[String: Any]], !stateDragons.isEmpty {
         dragonsList = stateDragons.compactMap { d in
-          guard let id = d["id"] as? Int,
-                let itemId = d["item_id"] as? Int else {
+          guard let id = asInt(d["id"]),
+                let itemId = asInt(d["item_id"]) else {
             return nil
           }
           let name: String
@@ -932,29 +938,37 @@ final class LocalGameServer {
           case 1011: name = "Rocky"
           case 1020: name = "Blaze"
           case 1033: name = "Splash"
-          case 1026: name = "Sparky"
+          case 1031: name = "Sparky"
           default: name = "Dragon"
           }
+          let habId = asInt(d["in_habitat"]) ?? 0
+          let isEgg = habId == 0
+          let slot = isEgg ? hatcherySlotIdx : 0
+          if isEgg { hatcherySlotIdx += 1 }
           return [
             "id": id,
             "type": itemId,
             "item_id": itemId,
-            "level": (d["level"] as? Int) ?? 1,
-            "xp": (d["xp"] as? Int) ?? 100,
-            "in_habitat": (d["in_habitat"] as? Int) ?? 0,
+            "level": asInt(d["level"]) ?? 1,
+            "xp": asInt(d["xp"]) ?? 100,
+            "habitatId": habId,
+            "in_habitat": habId,
+            "hatcheryUid": isEgg ? hatcheryUid : 0,
+            "hatcherySlot": slot,
             "name": name,
             "skin": 0,
           ]
         }
       } else {
         dragonsList = [
-          ["id": 1, "type": 1011, "item_id": 1011, "level": 4, "xp": 120, "in_habitat": 5, "name": "Rocky", "skin": 0],
-          ["id": 2, "type": 1020, "item_id": 1020, "level": 4, "xp": 120, "in_habitat": 6, "name": "Blaze", "skin": 0],
-          ["id": 3, "type": 1033, "item_id": 1033, "level": 3, "xp": 60, "in_habitat": 7, "name": "Splash", "skin": 0],
-          ["id": 4, "type": 1026, "item_id": 1026, "level": 3, "xp": 60, "in_habitat": 8, "name": "Sparky", "skin": 0],
+          ["id": 1, "type": 1011, "item_id": 1011, "level": 4, "xp": 120, "habitatId": 5, "in_habitat": 5, "hatcheryUid": 0, "hatcherySlot": 0, "name": "Rocky", "skin": 0],
+          ["id": 2, "type": 1020, "item_id": 1020, "level": 4, "xp": 120, "habitatId": 6, "in_habitat": 6, "hatcheryUid": 0, "hatcherySlot": 0, "name": "Blaze", "skin": 0],
+          ["id": 3, "type": 1033, "item_id": 1033, "level": 3, "xp": 60, "habitatId": 7, "in_habitat": 7, "hatcheryUid": 0, "hatcherySlot": 0, "name": "Splash", "skin": 0],
+          ["id": 4, "type": 1031, "item_id": 1031, "level": 3, "xp": 60, "habitatId": 8, "in_habitat": 8, "hatcheryUid": 0, "hatcherySlot": 0, "name": "Sparky", "skin": 0],
         ]
       }
       payload["dragons"] = dragonsList
+      payload["nextUid"] = ["building": 1000]
 
       if var info = payload["playerInfo"] as? [String: Any] {
         info["name"] = playerState["name"]
@@ -970,7 +984,8 @@ final class LocalGameServer {
 
       if var map = payload["map"] as? [String: Any] {
         map["timestamp"] = now
-        map["expansions"] = playerState["expansions"] ?? Array(1...16)
+        map["nextUid"] = 1000
+        map["expansions"] = playerState["expansions"] ?? [1, 2, 3, 5, 6, 7, 9, 10, 11]
         map["ownedDragons"] = dragonsList
         if let items = playerState["items"] as? [[String: Any]] {
           var mappedItems: [String: [Any]] = [:]
@@ -987,6 +1002,13 @@ final class LocalGameServer {
               mappedItems[String(id)] = [itemId, x, y, ori, collectedAt, units, attrs, level]
             }
           }
+          // Inject Island 1 expansion tile markers (item_id 54, category_id 8) at (gx*10+9, gy*10+9)
+          for gy in 3...6 {
+            for gx in 3...6 {
+              let expId = (gy - 3) * 4 + (gx - 3) + 1
+              mappedItems[String(500 + expId)] = [54, gx * 10 + 9, gy * 10 + 9, 0, 0, [], [:], 1]
+            }
+          }
           map["items"] = mappedItems
         }
         payload["map"] = map
@@ -1001,92 +1023,354 @@ final class LocalGameServer {
     return (try? JSONSerialization.data(withJSONObject: payload)) ?? templateData
   }
 
+  private func asInt(_ value: Any?) -> Int? {
+    if let i = value as? Int { return i }
+    if let d = value as? Double { return Int(d) }
+    if let n = value as? NSNumber { return n.intValue }
+    if let s = value as? String { return Int(s) }
+    return nil
+  }
+
   private func applyCommands(_ commands: [[String: Any]]) {
     let now = Int(Date().timeIntervalSince1970)
+    let foodValues = [50, 150, 300, 1500, 7500, 15000, 30000, 75000, 150000]
+    let foodXp = [25, 100, 250, 1000, 5000, 12500, 25000, 60000, 150000]
+    let foodPrices = [50, 250, 500, 1000, 5000, 20000, 50000, 100000, 250000]
+    let expansionCoins: [Int] = [
+      1000, 1500, 2000, 2500, 3500, 4500, 6000, 7500,
+      10000, 12500, 15000, 20000, 25000, 30000, 40000, 50000,
+    ] + (0..<16).map { 60000 + $0 * 15000 }
+    let expansionCash: [Int] = [
+      5, 6, 8, 10, 12, 14, 16, 18,
+      20, 22, 25, 28, 30, 35, 40, 45,
+    ] + (0..<16).map { 50 + $0 * 5 }
+    let dragonFeedCosts = [
+      5, 10, 20, 40, 80, 140, 220, 320, 450, 620,
+      850, 1150, 1500, 1950, 2500, 3200, 4000, 5000, 6200, 7600,
+      9200, 11000, 13000, 15500, 18500, 22000, 26000, 30500, 35500, 41000,
+      47500, 55000, 63500, 73000, 84000, 96000, 110000, 126000, 144000, 165000,
+    ]
+    let hatcheryIds: Set<Int> = [1, 55, 56, 57, 288]
     let upgradeMap: [Int: Int] = [
       1: 55, 55: 56, 56: 57, 57: 288,
       16: 17, 17: 18,
       26: 27, 28: 29, 30: 31, 34: 35,
     ]
 
+    func currentDragons() -> [[String: Any]] {
+      if let list = playerState["dragons"] as? [[String: Any]] { return list }
+      return [
+        ["id": 1, "item_id": 1011, "level": 4, "xp": 120, "in_habitat": 5],
+        ["id": 2, "item_id": 1020, "level": 4, "xp": 120, "in_habitat": 6],
+        ["id": 3, "item_id": 1033, "level": 3, "xp": 60, "in_habitat": 7],
+        ["id": 4, "item_id": 1031, "level": 3, "xp": 60, "in_habitat": 8],
+      ]
+    }
+
     for entry in commands {
       let cmd = ((entry["cmd"] as? String) ?? (entry["command"] as? String) ?? "").lowercased()
+      let args = (entry["args"] as? [Any]) ?? []
       if cmd.isEmpty { continue }
 
-      if cmd.contains("collect") || cmd == "collect_gold" {
-        let amt = (entry["amount"] as? Int) ?? 120
-        let cur = (playerState["gold"] as? Int) ?? 0
-        playerState["gold"] = cur + max(1, amt)
-      } else if cmd.contains("harvest") || cmd.contains("collect_food") {
-        let amt = (entry["amount"] as? Int) ?? 150
-        let cur = (playerState["food"] as? Int) ?? 0
-        playerState["food"] = cur + max(1, amt)
-        playerState["xp"] = ((playerState["xp"] as? Int) ?? 0) + 10
+      if cmd == "activate" || cmd == "start_farm" || cmd == "grow_food" || cmd == "plant" || cmd == "farm_grow" {
+        let targetId = asInt(entry["id"]) ?? (args.count > 0 ? asInt(args[0]) : nil)
+        let rawCp = (args.count > 1 ? asInt(args[1]) : nil) ?? asInt(entry["amount"]) ?? 1
+        let cp = max(1, min(foodValues.count, rawCp))
+        let cost = foodPrices[cp - 1]
+        var items = (playerState["items"] as? [[String: Any]]) ?? []
+        if let tid = targetId, let idx = items.firstIndex(where: { asInt($0["id"]) == tid }) {
+          let gold = asInt(playerState["gold"]) ?? 0
+          if gold >= cost { playerState["gold"] = gold - cost }
+          items[idx]["collected_at"] = now
+          var attrs = (items[idx]["attrs"] as? [String: Any]) ?? [:]
+          attrs["cp"] = cp
+          attrs["al"] = 0
+          items[idx]["attrs"] = attrs
+          playerState["items"] = items
+        }
+      } else if cmd == "collect_farm" || cmd.contains("harvest") || cmd.contains("collect_food") {
+        let targetId = asInt(entry["id"]) ?? (args.count > 0 ? asInt(args[0]) : nil)
+        var items = (playerState["items"] as? [[String: Any]]) ?? []
+        var attrCp = 0
+        if let tid = targetId, let idx = items.firstIndex(where: { asInt($0["id"]) == tid }) {
+          if let attrs = items[idx]["attrs"] as? [String: Any] {
+            attrCp = asInt(attrs["cp"]) ?? 0
+          }
+          items[idx]["collected_at"] = now
+          var attrs = (items[idx]["attrs"] as? [String: Any]) ?? [:]
+          attrs["cp"] = 0
+          attrs["al"] = 0
+          items[idx]["attrs"] = attrs
+          playerState["items"] = items
+        }
+        let rawCp = attrCp >= 1 ? attrCp : ((args.count > 1 ? asInt(args[1]) : nil) ?? 1)
+        let cp = max(1, min(foodValues.count, rawCp))
+        let amount = asInt(entry["amount"]) ?? foodValues[cp - 1]
+        playerState["food"] = (asInt(playerState["food"]) ?? 0) + max(1, amount)
+        playerState["xp"] = (asInt(playerState["xp"]) ?? 0) + foodXp[cp - 1]
+      } else if cmd.contains("collect_obstacle") {
+        let targetId = asInt(entry["id"]) ?? (args.count > 0 ? asInt(args[0]) : nil)
+        playerState["xp"] = (asInt(playerState["xp"]) ?? 0) + 25
+        playerState["gold"] = (asInt(playerState["gold"]) ?? 0) + 50
+        if let tid = targetId {
+          var items = (playerState["items"] as? [[String: Any]]) ?? []
+          if let idx = items.firstIndex(where: { asInt($0["id"]) == tid }) {
+            items[idx]["collected_at"] = now
+            playerState["items"] = items
+          }
+        }
+      } else if cmd.contains("collect") || cmd == "collect_gold" || cmd == "collect_habitat" {
+        let targetId = asInt(entry["id"]) ?? (args.count > 0 ? asInt(args[0]) : nil)
+        let amt = asInt(entry["amount"]) ?? (args.count > 1 ? asInt(args[1]) : nil) ?? 120
+        playerState["gold"] = (asInt(playerState["gold"]) ?? 0) + max(1, amt)
+        if let tid = targetId {
+          var items = (playerState["items"] as? [[String: Any]]) ?? []
+          if let idx = items.firstIndex(where: { asInt($0["id"]) == tid }) {
+            items[idx]["collected_at"] = now
+            playerState["items"] = items
+          }
+        }
+      } else if cmd == "expand_cash" {
+        var exps = (playerState["expansions"] as? [Int]) ?? [1, 2, 3, 5, 6, 7, 9, 10, 11]
+        let req = asInt(entry["id"]) ?? (args.count > 0 ? asInt(args[0]) : nil) ?? 0
+        if req >= 1 && req <= 32 && !exps.contains(req) {
+          let cashCost = expansionCash[req - 1]
+          let curCash = asInt(playerState["cash"]) ?? 0
+          if curCash >= cashCost { playerState["cash"] = curCash - cashCost }
+          exps.append(req)
+          exps.sort()
+          playerState["expansions"] = exps
+          playerState["xp"] = (asInt(playerState["xp"]) ?? 0) + 100
+        }
+      } else if cmd.contains("expand") {
+        var exps = (playerState["expansions"] as? [Int]) ?? [1, 2, 3, 5, 6, 7, 9, 10, 11]
+        var expId = asInt(entry["id"]) ?? (args.count > 0 ? asInt(args[0]) : nil) ?? 0
+        if expId < 1 || expId > 32 {
+          expId = (1...32).first(where: { !exps.contains($0) }) ?? 0
+        }
+        if expId >= 1 && expId <= 32 && !exps.contains(expId) {
+          let cost = expansionCoins[expId - 1]
+          let curGold = asInt(playerState["gold"]) ?? 0
+          if cost > 0 && curGold >= cost { playerState["gold"] = curGold - cost }
+          exps.append(expId)
+          exps.sort()
+          playerState["expansions"] = exps
+          playerState["xp"] = (asInt(playerState["xp"]) ?? 0) + 100
+        }
+      } else if cmd == "buy_egg" {
+        var dragons = currentDragons()
+        let rawInstId = (args.count > 0 ? asInt(args[0]) : nil) ?? asInt(entry["id"])
+        let rawItemId = asInt(entry["item_id"]) ?? (args.count > 1 ? asInt(args[1]) : nil) ?? 1011
+        let nextDragonId = (rawInstId != nil && rawInstId! > 0)
+          ? rawInstId!
+          : ((dragons.compactMap { asInt($0["id"]) }.max() ?? 0) + 1)
+        let itemId = rawItemId > 0 ? rawItemId : 1011
+        if !dragons.contains(where: { asInt($0["id"]) == nextDragonId }) {
+          dragons.append(["id": nextDragonId, "item_id": itemId, "level": 1, "xp": 0, "in_habitat": 0])
+        }
+        playerState["dragons"] = dragons
+        var items = (playerState["items"] as? [[String: Any]]) ?? []
+        if let hIdx = items.firstIndex(where: { hatcheryIds.contains(asInt($0["item_id"]) ?? 0) }) {
+          var units = (items[hIdx]["units"] as? [Int]) ?? []
+          if !units.contains(itemId) { units.append(itemId) }
+          items[hIdx]["units"] = units
+          items[hIdx]["collected_at"] = now
+          playerState["items"] = items
+        }
+        playerState["xp"] = (asInt(playerState["xp"]) ?? 0) + 20
+      } else if cmd == "hatch_egg" || cmd == "place_stored_egg" || cmd == "place_stored_dragon" {
+        var dragons = currentDragons()
+        let dragonId = (args.count > 0 ? asInt(args[0]) : nil) ?? asInt(entry["id"]) ?? 0
+        let habitatId = (args.count > 1 ? asInt(args[1]) : nil) ?? 0
+        if let dIdx = dragons.firstIndex(where: { asInt($0["id"]) == dragonId }), habitatId > 0 {
+          let dragonItemId = asInt(dragons[dIdx]["item_id"]) ?? 1011
+          dragons[dIdx]["in_habitat"] = habitatId
+          playerState["dragons"] = dragons
+          var items = (playerState["items"] as? [[String: Any]]) ?? []
+          if let habIdx = items.firstIndex(where: { asInt($0["id"]) == habitatId }) {
+            var units = (items[habIdx]["units"] as? [Int]) ?? []
+            units.append(dragonItemId)
+            items[habIdx]["units"] = units
+            var attrs = (items[habIdx]["attrs"] as? [String: Any]) ?? [:]
+            attrs["d"] = units
+            items[habIdx]["attrs"] = attrs
+          }
+          if let hIdx = items.firstIndex(where: { hatcheryIds.contains(asInt($0["item_id"]) ?? 0) }),
+             var hUnits = items[hIdx]["units"] as? [Int],
+             let rmIdx = hUnits.firstIndex(of: dragonItemId) {
+            hUnits.remove(at: rmIdx)
+            items[hIdx]["units"] = hUnits
+          }
+          playerState["items"] = items
+          playerState["xp"] = (asInt(playerState["xp"]) ?? 0) + 40
+        }
+      } else if cmd == "move_dragon" {
+        var dragons = currentDragons()
+        let dragonId = (args.count > 0 ? asInt(args[0]) : nil) ?? asInt(entry["id"]) ?? 0
+        let targetHabId = (args.count > 1 ? asInt(args[1]) : nil) ?? 0
+        if let dIdx = dragons.firstIndex(where: { asInt($0["id"]) == dragonId }), targetHabId > 0 {
+          let dragonItemId = asInt(dragons[dIdx]["item_id"]) ?? 1011
+          let oldHabId = asInt(dragons[dIdx]["in_habitat"]) ?? 0
+          var items = (playerState["items"] as? [[String: Any]]) ?? []
+          if let oldIdx = items.firstIndex(where: { asInt($0["id"]) == oldHabId }),
+             var oldUnits = items[oldIdx]["units"] as? [Int],
+             let rmIdx = oldUnits.firstIndex(of: dragonItemId) {
+            oldUnits.remove(at: rmIdx)
+            items[oldIdx]["units"] = oldUnits
+          }
+          dragons[dIdx]["in_habitat"] = targetHabId
+          playerState["dragons"] = dragons
+          if let newIdx = items.firstIndex(where: { asInt($0["id"]) == targetHabId }) {
+            var units = (items[newIdx]["units"] as? [Int]) ?? []
+            units.append(dragonItemId)
+            items[newIdx]["units"] = units
+            var attrs = (items[newIdx]["attrs"] as? [String: Any]) ?? [:]
+            attrs["d"] = units
+            items[newIdx]["attrs"] = attrs
+          }
+          playerState["items"] = items
+        }
+      } else if cmd == "sell_dragon" || cmd == "sell_egg" {
+        var dragons = currentDragons()
+        let dragonId = (args.count > 0 ? asInt(args[0]) : nil) ?? asInt(entry["id"]) ?? 0
+        if let dIdx = dragons.firstIndex(where: { asInt($0["id"]) == dragonId }) {
+          let removed = dragons.remove(at: dIdx)
+          playerState["dragons"] = dragons
+          let ownerId = asInt(removed["in_habitat"]) ?? 0
+          let itemId = asInt(removed["item_id"]) ?? 0
+          var items = (playerState["items"] as? [[String: Any]]) ?? []
+          if let oIdx = items.firstIndex(where: { asInt($0["id"]) == ownerId }),
+             var oUnits = items[oIdx]["units"] as? [Int],
+             let rmIdx = oUnits.firstIndex(of: itemId) {
+            oUnits.remove(at: rmIdx)
+            items[oIdx]["units"] = oUnits
+            playerState["items"] = items
+          }
+          playerState["gold"] = (asInt(playerState["gold"]) ?? 0) + 100
+        }
+      } else if cmd == "feed_dragon" || cmd.contains("feed") {
+        var dragons = currentDragons()
+        let targetId = asInt(entry["id"]) ?? (args.count > 0 ? asInt(args[0]) : nil) ?? 0
+        let dIdx = targetId > 0
+          ? dragons.firstIndex(where: { asInt($0["id"]) == targetId })
+          : (dragons.isEmpty ? nil : 0)
+        let currentLevel = dIdx != nil ? (asInt(dragons[dIdx!]["level"]) ?? 1) : 1
+        let costIdx = max(0, min(dragonFeedCosts.count - 1, currentLevel - 1))
+        let feedCost = dragonFeedCosts[costIdx]
+        let food = asInt(playerState["food"]) ?? 0
+        if food >= feedCost {
+          playerState["food"] = food - feedCost
+          playerState["xp"] = (asInt(playerState["xp"]) ?? 0) + 25
+          if let idx = dIdx {
+            let newXp = (asInt(dragons[idx]["xp"]) ?? 0) + 25
+            dragons[idx]["xp"] = newXp
+            if newXp >= currentLevel * 100 && currentLevel < 40 {
+              dragons[idx]["level"] = currentLevel + 1
+            }
+            playerState["dragons"] = dragons
+          }
+        }
       } else if cmd.contains("buy") || cmd.contains("build") || cmd == "add_item" {
         var items = (playerState["items"] as? [[String: Any]]) ?? []
-        let nextId = items.compactMap { $0["id"] as? Int }.max().map { $0 + 1 } ?? 1
+        var itemId = 1000
+        var nextId = (items.compactMap { asInt($0["id"]) }.max() ?? 0) + 1
+        var x = 50
+        var y = 50
+        if let eItemId = asInt(entry["item_id"]) {
+          itemId = eItemId
+          if let eId = asInt(entry["id"]) { nextId = eId }
+          x = asInt(entry["x"]) ?? (args.count > 1 ? asInt(args[1]) : nil) ?? 50
+          y = asInt(entry["y"]) ?? (args.count > 2 ? asInt(args[2]) : nil) ?? 50
+        } else if args.count >= 4 {
+          nextId = asInt(args[0]) ?? nextId
+          itemId = asInt(args[1]) ?? 1000
+          x = asInt(args[2]) ?? 50
+          y = asInt(args[3]) ?? 50
+        } else {
+          itemId = (args.count > 0 ? asInt(args[0]) : nil) ?? 1000
+          x = asInt(entry["x"]) ?? (args.count > 1 ? asInt(args[1]) : nil) ?? 50
+          y = asInt(entry["y"]) ?? (args.count > 2 ? asInt(args[2]) : nil) ?? 50
+        }
+        if nextId <= 0 || items.contains(where: { asInt($0["id"]) == nextId }) {
+          nextId = (items.compactMap { asInt($0["id"]) }.max() ?? 0) + 1
+        }
+        let attrs: [String: Any] = (itemId == 16 || itemId == 17 || itemId == 18) ? ["cp": 0, "al": 0] : [:]
         items.append([
           "id": nextId,
-          "item_id": entry["item_id"] ?? 1000,
-          "x": entry["x"] ?? 50,
-          "y": entry["y"] ?? 50,
+          "item_id": itemId,
+          "x": x,
+          "y": y,
           "orientation": 0,
           "level": 1,
           "collected_at": now,
+          "units": [],
+          "attrs": attrs,
         ])
         playerState["items"] = items
-        playerState["xp"] = ((playerState["xp"] as? Int) ?? 0) + 15
-      } else if cmd.contains("upgrade"), let targetId = entry["id"] as? Int {
+        playerState["xp"] = (asInt(playerState["xp"]) ?? 0) + 15
+      } else if cmd.contains("upgrade") {
+        let targetId = asInt(entry["id"]) ?? (args.count > 0 ? asInt(args[0]) : nil)
         var items = (playerState["items"] as? [[String: Any]]) ?? []
-        if let idx = items.firstIndex(where: { ($0["id"] as? Int) == targetId }),
-           let currentItemId = items[idx]["item_id"] as? Int,
+        if let tid = targetId,
+           let idx = items.firstIndex(where: { asInt($0["id"]) == tid }),
+           let currentItemId = asInt(items[idx]["item_id"]),
            let nextItemId = upgradeMap[currentItemId] {
           items[idx]["item_id"] = nextItemId
-          items[idx]["level"] = ((items[idx]["level"] as? Int) ?? 1) + 1
+          items[idx]["level"] = (asInt(items[idx]["level"]) ?? 1) + 1
           items[idx]["collected_at"] = now
           playerState["items"] = items
-          playerState["xp"] = ((playerState["xp"] as? Int) ?? 0) + 50
+          playerState["xp"] = (asInt(playerState["xp"]) ?? 0) + 50
         }
-      } else if cmd.contains("clean") || cmd.contains("clear"), let targetId = entry["id"] as? Int {
+      } else if cmd == "dragon_obstacles_start_clear" {
+        let targetId = asInt(entry["id"]) ?? (args.count > 0 ? asInt(args[0]) : nil)
         var items = (playerState["items"] as? [[String: Any]]) ?? []
-        items.removeAll { ($0["id"] as? Int) == targetId }
-        playerState["items"] = items
-        playerState["gold"] = ((playerState["gold"] as? Int) ?? 0) + 50
-        playerState["xp"] = ((playerState["xp"] as? Int) ?? 0) + 25
-      } else if cmd.contains("expand") {
-        var exps = (playerState["expansions"] as? [Int]) ?? Array(1...16)
-        let nextExp = exps.count + 1
-        if !exps.contains(nextExp) && nextExp <= 32 {
-          exps.append(nextExp)
-          playerState["expansions"] = exps
-          playerState["xp"] = ((playerState["xp"] as? Int) ?? 0) + 100
+        if let tid = targetId, let idx = items.firstIndex(where: { asInt($0["id"]) == tid }) {
+          items[idx]["collected_at"] = now
+          playerState["items"] = items
         }
-      } else if cmd.contains("feed") {
-        let food = (playerState["food"] as? Int) ?? 0
-        if food >= 50 {
-          playerState["food"] = food - 50
-          playerState["xp"] = ((playerState["xp"] as? Int) ?? 0) + 25
+      } else if cmd == "dragon_obstacles_end_clear" || cmd.contains("clean") || cmd.contains("clear") {
+        let targetId = asInt(entry["id"]) ?? (args.count > 0 ? asInt(args[0]) : nil)
+        if let tid = targetId {
+          var items = (playerState["items"] as? [[String: Any]]) ?? []
+          items.removeAll { asInt($0["id"]) == tid }
+          playerState["items"] = items
         }
-      } else if cmd.contains("claim_goal") || cmd.contains("claim_mission"), let goalId = entry["id"] as? Int {
+        playerState["gold"] = (asInt(playerState["gold"]) ?? 0) + 50
+        playerState["xp"] = (asInt(playerState["xp"]) ?? 0) + 25
+      } else if cmd == "dragon_obstacles_speed_up_clear" || cmd == "speed_hatch" || cmd == "speed_breeding" || cmd.contains("speed_up") || cmd == "finish" {
+        let targetId = asInt(entry["id"]) ?? (args.count > 0 ? asInt(args[0]) : nil)
+        var items = (playerState["items"] as? [[String: Any]]) ?? []
+        if let tid = targetId, let idx = items.firstIndex(where: { asInt($0["id"]) == tid }) {
+          items[idx]["collected_at"] = now - 86400
+          playerState["items"] = items
+          let cash = asInt(playerState["cash"]) ?? 0
+          if cash > 0 { playerState["cash"] = cash - 1 }
+        }
+      } else if cmd.contains("claim_goal") || cmd.contains("claim_mission") {
+        let goalId = asInt(entry["id"]) ?? (args.count > 0 ? asInt(args[0]) : nil) ?? 1
         var goals = (playerState["completedGoals"] as? [Int]) ?? []
         if !goals.contains(goalId) {
           goals.append(goalId)
           playerState["completedGoals"] = goals
-          playerState["gold"] = ((playerState["gold"] as? Int) ?? 0) + 500
-          playerState["xp"] = ((playerState["xp"] as? Int) ?? 0) + 100
+          playerState["gold"] = (asInt(playerState["gold"]) ?? 0) + 500
+          playerState["xp"] = (asInt(playerState["xp"]) ?? 0) + 100
         }
-      } else if cmd.contains("move"), let targetId = entry["id"] as? Int {
+      } else if cmd.contains("move") {
+        let targetId = asInt(entry["id"]) ?? (args.count > 0 ? asInt(args[0]) : nil)
         var items = (playerState["items"] as? [[String: Any]]) ?? []
-        if let idx = items.firstIndex(where: { ($0["id"] as? Int) == targetId }) {
-          if let x = entry["x"] { items[idx]["x"] = x }
-          if let y = entry["y"] { items[idx]["y"] = y }
+        if let tid = targetId, let idx = items.firstIndex(where: { asInt($0["id"]) == tid }) {
+          if let x = entry["x"] ?? (args.count > 1 ? args[1] : nil) { items[idx]["x"] = x }
+          if let y = entry["y"] ?? (args.count > 2 ? args[2] : nil) { items[idx]["y"] = y }
           playerState["items"] = items
         }
-      } else if cmd.contains("sell"), let targetId = entry["id"] as? Int {
-        var items = (playerState["items"] as? [[String: Any]]) ?? []
-        items.removeAll { ($0["id"] as? Int) == targetId }
-        playerState["items"] = items
-        playerState["gold"] = ((playerState["gold"] as? Int) ?? 0) + 100
+      } else if cmd.contains("sell") {
+        let targetId = asInt(entry["id"]) ?? (args.count > 0 ? asInt(args[0]) : nil)
+        if let tid = targetId {
+          var items = (playerState["items"] as? [[String: Any]]) ?? []
+          items.removeAll { asInt($0["id"]) == tid }
+          playerState["items"] = items
+        }
+        playerState["gold"] = (asInt(playerState["gold"]) ?? 0) + 100
       }
     }
     playerState["updatedAt"] = now
@@ -1156,31 +1440,44 @@ final class LocalGameServer {
       "cash": 150,
       "food": 5000,
       "pvpLevel": 1,
-      "expansions": Array(1...16),
+      "expansions": [1, 2, 3, 5, 6, 7, 9, 10, 11],
       "items": [
-        ["id": 1, "item_id": 1, "x": 50, "y": 38, "orientation": 0, "level": 1, "collected_at": 0],
+        ["id": 1, "item_id": 1, "x": 50, "y": 38, "orientation": 0, "level": 1, "collected_at": 0, "units": [], "attrs": [:]],
         ["id": 2, "item_id": 19, "x": 44, "y": 38, "orientation": 0, "level": 1, "collected_at": 0],
-        ["id": 3, "item_id": 16, "x": 50, "y": 44, "orientation": 0, "level": 1, "collected_at": 0],
-        ["id": 4, "item_id": 17, "x": 50, "y": 48, "orientation": 0, "level": 2, "collected_at": 0],
+        ["id": 3, "item_id": 16, "x": 50, "y": 44, "orientation": 0, "level": 1, "collected_at": 0, "attrs": ["cp": 1, "al": 0]],
+        ["id": 4, "item_id": 17, "x": 50, "y": 48, "orientation": 0, "level": 2, "collected_at": 0, "attrs": ["cp": 2, "al": 0]],
         ["id": 5, "item_id": 26, "x": 38, "y": 44, "orientation": 0, "level": 1, "collected_at": 0, "units": [1011], "attrs": ["d": [1011]]],
         ["id": 6, "item_id": 28, "x": 44, "y": 44, "orientation": 0, "level": 1, "collected_at": 0, "units": [1020], "attrs": ["d": [1020]]],
         ["id": 7, "item_id": 30, "x": 38, "y": 50, "orientation": 0, "level": 1, "collected_at": 0, "units": [1033], "attrs": ["d": [1033]]],
-        ["id": 8, "item_id": 34, "x": 44, "y": 50, "orientation": 0, "level": 1, "collected_at": 0, "units": [1026], "attrs": ["d": [1026]]],
+        ["id": 8, "item_id": 34, "x": 44, "y": 50, "orientation": 0, "level": 1, "collected_at": 0, "units": [1031], "attrs": ["d": [1031]]],
         ["id": 9, "item_id": 21, "x": 38, "y": 38, "orientation": 0, "level": 1, "collected_at": 0],
-        ["id": 10, "item_id": 130, "x": 48, "y": 53, "orientation": 0, "level": 1, "collected_at": 0],
-        ["id": 11, "item_id": 736, "x": 38, "y": 56, "orientation": 0, "level": 1, "collected_at": 0],
-        ["id": 12, "item_id": 734, "x": 41, "y": 56, "orientation": 0, "level": 1, "collected_at": 0],
-        ["id": 13, "item_id": 735, "x": 42, "y": 56, "orientation": 0, "level": 1, "collected_at": 0],
-        ["id": 14, "item_id": 729, "x": 44, "y": 56, "orientation": 0, "level": 1, "collected_at": 0],
-        ["id": 15, "item_id": 737, "x": 47, "y": 57, "orientation": 0, "level": 1, "collected_at": 0],
-        ["id": 16, "item_id": 789, "x": 52, "y": 53, "orientation": 0, "level": 1, "collected_at": 0],
-        ["id": 17, "item_id": 730, "x": 52, "y": 56, "orientation": 0, "level": 1, "collected_at": 0],
+        ["id": 10, "item_id": 130, "x": 48, "y": 55, "orientation": 0, "level": 1, "collected_at": 0],
+        ["id": 11, "item_id": 805, "x": 42, "y": 40, "orientation": 0, "level": 1, "collected_at": 0],
+        ["id": 12, "item_id": 736, "x": 55, "y": 44, "orientation": 0, "level": 1, "collected_at": 0],
+        ["id": 13, "item_id": 734, "x": 40, "y": 40, "orientation": 0, "level": 1, "collected_at": 0],
+        ["id": 14, "item_id": 735, "x": 40, "y": 45, "orientation": 0, "level": 1, "collected_at": 0],
+        ["id": 15, "item_id": 729, "x": 54, "y": 35, "orientation": 0, "level": 1, "collected_at": 0],
+        ["id": 16, "item_id": 737, "x": 55, "y": 48, "orientation": 0, "level": 1, "collected_at": 0],
+        ["id": 17, "item_id": 789, "x": 53, "y": 53, "orientation": 0, "level": 1, "collected_at": 0],
+        ["id": 18, "item_id": 730, "x": 34, "y": 48, "orientation": 0, "level": 1, "collected_at": 0],
+        ["id": 19, "item_id": 731, "x": 34, "y": 37, "orientation": 0, "level": 1, "collected_at": 0],
+        ["id": 20, "item_id": 734, "x": 46, "y": 40, "orientation": 0, "level": 1, "collected_at": 0],
+        ["id": 21, "item_id": 735, "x": 51, "y": 51, "orientation": 0, "level": 1, "collected_at": 0],
+        ["id": 22, "item_id": 736, "x": 55, "y": 39, "orientation": 0, "level": 1, "collected_at": 0],
+        ["id": 23, "item_id": 790, "x": 40, "y": 54, "orientation": 0, "level": 1, "collected_at": 0],
+        ["id": 24, "item_id": 737, "x": 44, "y": 54, "orientation": 0, "level": 1, "collected_at": 0],
+        ["id": 25, "item_id": 736, "x": 33, "y": 33, "orientation": 0, "level": 1, "collected_at": 0],
+        ["id": 26, "item_id": 729, "x": 47, "y": 32, "orientation": 0, "level": 1, "collected_at": 0],
+        ["id": 27, "item_id": 791, "x": 57, "y": 55, "orientation": 0, "level": 1, "collected_at": 0],
+        ["id": 28, "item_id": 735, "x": 56, "y": 42, "orientation": 0, "level": 1, "collected_at": 0],
+        ["id": 29, "item_id": 730, "x": 36, "y": 55, "orientation": 0, "level": 1, "collected_at": 0],
+        ["id": 30, "item_id": 737, "x": 42, "y": 33, "orientation": 0, "level": 1, "collected_at": 0],
       ],
       "dragons": [
         ["id": 1, "item_id": 1011, "level": 4, "xp": 120, "in_habitat": 5],
         ["id": 2, "item_id": 1020, "level": 4, "xp": 120, "in_habitat": 6],
         ["id": 3, "item_id": 1033, "level": 3, "xp": 60, "in_habitat": 7],
-        ["id": 4, "item_id": 1026, "level": 3, "xp": 60, "in_habitat": 8],
+        ["id": 4, "item_id": 1031, "level": 3, "xp": 60, "in_habitat": 8],
       ],
       "completedGoals": [],
       "gifts": [],

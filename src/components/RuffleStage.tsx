@@ -30,8 +30,8 @@ interface RuffleStageProps {
   onStageError: (err: string) => void;
 }
 
-const TARGET_MIN_DESKTOP_WIDTH = 720;
-const TARGET_MIN_DESKTOP_HEIGHT = 430;
+const TARGET_MIN_DESKTOP_WIDTH = 680;
+const TARGET_MIN_DESKTOP_HEIGHT = 400;
 
 let ruffleScriptPromise: Promise<void> | null = null;
 
@@ -223,7 +223,7 @@ export function RuffleStage({
 
         const swfUrl =
           filename === 'Base_sec_5.1.1.swf'
-            ? `/swf/${encodeURIComponent(filename)}?v=bgra3`
+            ? `/swf/${encodeURIComponent(filename)}?v=bgra4`
             : `/swf/${encodeURIComponent(filename)}`;
 
         await playerEl.load({
