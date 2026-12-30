@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  EXPANSION_PRICES,
   STARTER_ITEMS,
   applyPacketCommands,
+  applyTranslationOverrides,
   buildActiveGoals,
   buildFlashVars,
   buildGameConfigPayload,
@@ -76,6 +78,7 @@ test('STARTER_ITEMS layout has zero bounding-box collisions', () => {
     34: 4, // Electric Habitat
     21: 3, // Deus Statue
     130: 3, // Dragonarium
+    805: 2, // Royal Fountain deco
     736: 2, // Tree 3
     734: 1, // Bush 1
     735: 1, // Bush 2
@@ -83,9 +86,13 @@ test('STARTER_ITEMS layout has zero bounding-box collisions', () => {
     737: 2, // Tree 4
     789: 2, // Deus Tree
     730: 2, // Stone 2
+    731: 2, // Stone 3
+    732: 2, // Stone 4
+    733: 2, // Stone 5
+    790: 2, // Deus Emerald Tree
   };
 
-  assert.equal(STARTER_ITEMS.length, 17);
+  assert.equal(STARTER_ITEMS.length, 24);
 
   for (let i = 0; i < STARTER_ITEMS.length; i++) {
     for (let j = i + 1; j < STARTER_ITEMS.length; j++) {
@@ -113,7 +120,7 @@ test('STARTER_ITEMS layout has zero bounding-box collisions', () => {
   }
 });
 
-test('applyPacketCommands handles upgrade, clean, expand, feed, harvest, and goals', () => {
+test('applyPacketCommands handles upgrade, clean, expand, feed, farm grow/harvest, and goals', () => {
   const initial = createInitialPlayerState('player-1');
 
   // 1. Upgrade Hatchery (id: 1, item_id: 1 -> 55)
@@ -122,16 +129,30 @@ test('applyPacketCommands handles upgrade, clean, expand, feed, harvest, and goa
   assert.equal(upgradedHatchery?.item_id, 55);
   assert.equal(upgradedHatchery?.level, 2);
 
-  // 2. Clean obstacle (id: 11, tree)
-  const afterClean = applyPacketCommands(afterUpgrade, [{ cmd: 'clean', id: 11 }]);
-  assert.equal(afterClean.items.some((i) => i.id === 11), false);
+  // 2. Clean obstacle (id: 12, tree)
+  const afterClean = applyPacketCommands(afterUpgrade, [{ cmd: 'clean', id: 12 }]);
+  assert.equal(afterClean.items.some((i) => i.id === 12), false);
   assert.ok(afterClean.gold > initial.gold);
 
-  // 3. Expand Island 2
-  const afterExpand = applyPacketCommands(afterClean, [{ cmd: 'expand' }]);
-  assert.ok(afterExpand.expansions.includes(17));
+  // 3. Grow food in Farm (id: 3, crop tier 1 -> 150 food, 250 gold cost)
+  const afterGrow = applyPacketCommands(afterClean, [{ cmd: 'activate', id: 3, args: [3, 1] }], 1000);
+  const grownFarm = afterGrow.items.find((i) => i.id === 3);
+  assert.equal(grownFarm?.attrs?.cp, 1);
+  assert.equal(grownFarm?.attrs?.al, 1);
+  assert.equal(grownFarm?.collected_at, 1000);
+  assert.equal(afterGrow.gold, afterClean.gold - 250);
 
-  // 4. Claim starter goal
+  // 4. Harvest food from Farm (collect_farm)
+  const afterHarvest = applyPacketCommands(afterGrow, [{ cmd: 'collect_farm', id: 3 }], 1400);
+  assert.equal(afterHarvest.food, afterGrow.food + 150);
+  assert.equal(afterHarvest.xp, afterGrow.xp + 100);
+
+  // 5. Expand next locked square plot on Island 1 (plot 4)
+  const afterExpand = applyPacketCommands(afterHarvest, [{ cmd: 'expand' }]);
+  assert.ok(afterExpand.expansions.includes(4));
+  assert.equal(afterExpand.gold, afterHarvest.gold - EXPANSION_PRICES[3].coins);
+
+  // 6. Claim starter goal
   const afterGoal = applyPacketCommands(afterExpand, [{ cmd: 'claim_goal', id: 1 }]);
   assert.ok(afterGoal.completedGoals?.includes(1));
 });
@@ -173,6 +194,33 @@ test('buildGameConfigPayload includes all 8 islands, valid goals, and complete u
   // Verify goals exist
   const goals = config.goals as Array<{ id: number }>;
   assert.ok(goals.length >= 6);
+
+  // Verify food farm 9-tier tables & expansion prices are populated
+  const globals = config.globals as Record<string, { value: unknown[] }>;
+  assert.equal(globals.COLLECT_VALUES.value.length, 9);
+  assert.equal(globals.COLLECT_XP.value.length, 9);
+  assert.equal(globals.COLLECT_MINUTES.value.length, 9);
+  assert.equal(globals.COLLECT_PRICE.value.length, 9);
+  const expansionPrices = config.expansion_prices as Array<{ coins: number; cash: number; neighbors: number }>;
+  assert.equal(expansionPrices.length, 32);
+  assert.ok(expansionPrices.every((p) => p.coins > 0 && p.cash > 0 && p.neighbors === 0));
+
+  // Verify Electric Dragon uses real ID 1031 with verified asset name
+  const electricDragon = (config.items as Array<{ id: number; name: string; img_name: string }>).find((i) => i.id === 1031);
+  assert.ok(electricDragon);
+  assert.equal(electricDragon.name, 'Electric Dragon');
+  assert.equal(electricDragon.img_name, '1031_dragon_electric_b');
+
+  // Verify decorations exist across multiple levels with group_type DECO
+  const decos = (config.items as Array<{ group_type: string; min_level: number }>).filter((i) => i.group_type === 'DECO');
+  assert.ok(decos.length >= 15);
+  assert.ok(new Set(decos.map((d) => d.min_level)).size >= 5);
+
+  // Verify translation override replaces stale/missing decoration names
+  const patchedTrans = applyTranslationOverrides([{ tid_building_805_name: 'Rock' }]) as Array<Record<string, string>>;
+  const flatTrans = Object.assign({}, ...patchedTrans);
+  assert.equal(flatTrans.tid_building_801_name, 'Garden Bush');
+  assert.equal(flatTrans.tid_building_805_name, 'Royal Fountain');
 
   // Active goals helper
   const state = createInitialPlayerState();

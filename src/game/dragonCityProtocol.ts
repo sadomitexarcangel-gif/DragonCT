@@ -87,6 +87,37 @@ export function verifyDragonCitySignature(
   };
 }
 
+// 9-tier classic Dragon City food farm tables (index 0..8)
+export const FOOD_COLLECT_VALUES = [50, 150, 300, 1500, 7500, 15000, 30000, 75000, 150000];
+export const FOOD_COLLECT_XP = [25, 100, 250, 1000, 5000, 12500, 25000, 60000, 150000];
+export const FOOD_COLLECT_MINUTES = [0.5, 5, 30, 60, 180, 360, 540, 720, 1440];
+export const FOOD_COLLECT_PRICES = [50, 250, 500, 1000, 5000, 20000, 50000, 100000, 250000];
+
+// Progressive square-by-square expansion costs (all entries non-zero; neighbors=0 for offline purchase)
+export const EXPANSION_PRICES: Array<{ coins: number; cash: number; neighbors: number }> = [
+  { coins: 1000, cash: 5, neighbors: 0 },
+  { coins: 1500, cash: 6, neighbors: 0 },
+  { coins: 2000, cash: 8, neighbors: 0 },
+  { coins: 2500, cash: 10, neighbors: 0 },
+  { coins: 3500, cash: 12, neighbors: 0 },
+  { coins: 4500, cash: 14, neighbors: 0 },
+  { coins: 6000, cash: 16, neighbors: 0 },
+  { coins: 7500, cash: 18, neighbors: 0 },
+  { coins: 10000, cash: 20, neighbors: 0 },
+  { coins: 12500, cash: 22, neighbors: 0 },
+  { coins: 15000, cash: 25, neighbors: 0 },
+  { coins: 20000, cash: 28, neighbors: 0 },
+  { coins: 25000, cash: 30, neighbors: 0 },
+  { coins: 30000, cash: 35, neighbors: 0 },
+  { coins: 40000, cash: 40, neighbors: 0 },
+  { coins: 50000, cash: 45, neighbors: 0 },
+  ...Array.from({ length: 16 }, (_, idx) => ({
+    coins: 60000 + idx * 15000,
+    cash: 50 + idx * 5,
+    neighbors: 0,
+  })),
+];
+
 // Starter island items: mathematically verified to have zero bounding-box collisions
 export const STARTER_ITEMS: PlayerItem[] = [
   // Incubator / Hatchery (4x4): x: 50, y: 38 (bounds: [50, 53] x [38, 41])
@@ -94,9 +125,9 @@ export const STARTER_ITEMS: PlayerItem[] = [
   // Breeding Mountain (4x4): x: 44, y: 38 (bounds: [44, 47] x [38, 41])
   { id: 2, item_id: 19, x: 44, y: 38, orientation: 0, level: 1, collected_at: 0 },
   // Food Farm L1 (3x3): x: 50, y: 44 (bounds: [50, 52] x [44, 46])
-  { id: 3, item_id: 16, x: 50, y: 44, orientation: 0, level: 1, collected_at: 0 },
+  { id: 3, item_id: 16, x: 50, y: 44, orientation: 0, level: 1, collected_at: 0, attrs: { cp: 0, al: 0 } },
   // Big Food Farm L2 (3x3): x: 50, y: 48 (bounds: [50, 52] x [48, 50])
-  { id: 4, item_id: 17, x: 50, y: 48, orientation: 0, level: 2, collected_at: 0 },
+  { id: 4, item_id: 17, x: 50, y: 48, orientation: 0, level: 2, collected_at: 0, attrs: { cp: 0, al: 0 } },
   // Terra Habitat L1 (4x4): x: 38, y: 44 (bounds: [38, 41] x [44, 47]) - holds Terra Dragon
   { id: 5, item_id: 26, x: 38, y: 44, orientation: 0, level: 1, collected_at: 0, units: [1011], attrs: { d: [1011] } },
   // Flame Habitat L1 (4x4): x: 44, y: 44 (bounds: [44, 47] x [44, 47]) - holds Flame Dragon
@@ -104,32 +135,48 @@ export const STARTER_ITEMS: PlayerItem[] = [
   // Sea Habitat L1 (4x4): x: 38, y: 50 (bounds: [38, 41] x [50, 53]) - holds Sea Dragon
   { id: 7, item_id: 30, x: 38, y: 50, orientation: 0, level: 1, collected_at: 0, units: [1033], attrs: { d: [1033] } },
   // Electric Habitat L1 (4x4): x: 44, y: 50 (bounds: [44, 47] x [50, 53]) - holds Electric Dragon
-  { id: 8, item_id: 34, x: 44, y: 50, orientation: 0, level: 1, collected_at: 0, units: [1026], attrs: { d: [1026] } },
+  { id: 8, item_id: 34, x: 44, y: 50, orientation: 0, level: 1, collected_at: 0, units: [1031], attrs: { d: [1031] } },
   // Deus Statue (3x3): x: 38, y: 38 (bounds: [38, 40] x [38, 40])
   { id: 9, item_id: 21, x: 38, y: 38, orientation: 0, level: 1, collected_at: 0 },
   // Dragonarium (3x3): x: 48, y: 53 (bounds: [48, 50] x [53, 55])
   { id: 10, item_id: 130, x: 48, y: 53, orientation: 0, level: 1, collected_at: 0 },
-  // Tree 3 (2x2): x: 38, y: 56 (bounds: [38, 39] x [56, 57])
-  { id: 11, item_id: 736, x: 38, y: 56, orientation: 0, level: 1, collected_at: 0 },
-  // Bush 1 (1x1): x: 41, y: 56 (bounds: [41, 41] x [56, 56])
-  { id: 12, item_id: 734, x: 41, y: 56, orientation: 0, level: 1, collected_at: 0 },
-  // Bush 2 (1x1): x: 42, y: 56 (bounds: [42, 42] x [56, 56])
-  { id: 13, item_id: 735, x: 42, y: 56, orientation: 0, level: 1, collected_at: 0 },
-  // Stone 1 (2x2): x: 44, y: 56 (bounds: [44, 45] x [56, 57])
-  { id: 14, item_id: 729, x: 44, y: 56, orientation: 0, level: 1, collected_at: 0 },
-  // Tree 4 (2x2): x: 47, y: 57 (bounds: [47, 48] x [57, 58])
-  { id: 15, item_id: 737, x: 47, y: 57, orientation: 0, level: 1, collected_at: 0 },
-  // Deus Tree (2x2): x: 52, y: 53 (bounds: [52, 53] x [53, 54])
-  { id: 16, item_id: 789, x: 52, y: 53, orientation: 0, level: 1, collected_at: 0 },
-  // Stone 2 (2x2): x: 52, y: 56 (bounds: [52, 53] x [56, 57])
-  { id: 17, item_id: 730, x: 52, y: 56, orientation: 0, level: 1, collected_at: 0 },
+  // Royal Fountain deco (2x2): x: 42, y: 40 (bounds: [42, 43] x [40, 41])
+  { id: 11, item_id: 805, x: 42, y: 40, orientation: 0, level: 1, collected_at: 0 },
+  // Clearable trees, bushes & boulders inside unlocked Starter Island plots
+  // Tree 3 (2x2): x: 54, y: 44 (bounds: [54, 55] x [44, 45])
+  { id: 12, item_id: 736, x: 54, y: 44, orientation: 0, level: 1, collected_at: 0 },
+  // Bush 1 (1x1): x: 41, y: 41 (bounds: [41, 41] x [41, 41])
+  { id: 13, item_id: 734, x: 41, y: 41, orientation: 0, level: 1, collected_at: 0 },
+  // Bush 2 (1x1): x: 42, y: 42 (bounds: [42, 42] x [42, 42])
+  { id: 14, item_id: 735, x: 42, y: 42, orientation: 0, level: 1, collected_at: 0 },
+  // Stone 1 (2x2): x: 48, y: 40 (bounds: [48, 49] x [40, 41])
+  { id: 15, item_id: 729, x: 48, y: 40, orientation: 0, level: 1, collected_at: 0 },
+  // Tree 4 (2x2): x: 54, y: 47 (bounds: [54, 55] x [47, 48])
+  { id: 16, item_id: 737, x: 54, y: 47, orientation: 0, level: 1, collected_at: 0 },
+  // Deus Tree (2x2): x: 52, y: 52 (bounds: [52, 53] x [52, 53])
+  { id: 17, item_id: 789, x: 52, y: 52, orientation: 0, level: 1, collected_at: 0 },
+  // Stone 2 (2x2): x: 42, y: 48 (bounds: [42, 43] x [48, 49])
+  { id: 18, item_id: 730, x: 42, y: 48, orientation: 0, level: 1, collected_at: 0 },
+  // Extra clearable obstacles placed neatly on outer edges of unlocked zones
+  // Stone 3 (2x2): x: 38, y: 42 (bounds: [38, 39] x [42, 43])
+  { id: 19, item_id: 731, x: 38, y: 42, orientation: 0, level: 1, collected_at: 0 },
+  // Bush 1 (1x1): x: 48, y: 44 (bounds: [48, 48] x [44, 44])
+  { id: 20, item_id: 734, x: 48, y: 44, orientation: 0, level: 1, collected_at: 0 },
+  // Bush 2 (1x1): x: 49, y: 45 (bounds: [49, 49] x [45, 45])
+  { id: 21, item_id: 735, x: 49, y: 45, orientation: 0, level: 1, collected_at: 0 },
+  // Tree 3 (2x2): x: 54, y: 38 (bounds: [54, 55] x [38, 39]) - greenery next to Hatchery
+  { id: 22, item_id: 736, x: 54, y: 38, orientation: 0, level: 1, collected_at: 0 },
+  // Deus Emerald Tree (2x2): x: 40, y: 54 (bounds: [40, 41] x [54, 55])
+  { id: 23, item_id: 790, x: 40, y: 54, orientation: 0, level: 1, collected_at: 0 },
+  // Tree 4 (2x2): x: 44, y: 54 (bounds: [44, 45] x [54, 55]) - greenery next to Dragonarium
+  { id: 24, item_id: 737, x: 44, y: 54, orientation: 0, level: 1, collected_at: 0 },
 ];
 
 export const STARTER_DRAGONS: PlayerDragon[] = [
   { id: 1, item_id: 1011, level: 4, xp: 120, in_habitat: 5 },
   { id: 2, item_id: 1020, level: 4, xp: 120, in_habitat: 6 },
   { id: 3, item_id: 1033, level: 3, xp: 60, in_habitat: 7 },
-  { id: 4, item_id: 1026, level: 3, xp: 60, in_habitat: 8 },
+  { id: 4, item_id: 1031, level: 3, xp: 60, in_habitat: 8 },
 ];
 
 export function createInitialPlayerState(pid = '100000000000001'): PlayerState {
@@ -143,8 +190,8 @@ export function createInitialPlayerState(pid = '100000000000001'): PlayerState {
     cash: 150,
     food: 5000,
     pvpLevel: 1,
-    // All 16 expansion zones of Starter Island unlocked
-    expansions: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
+    // Start with the central 3x3 grid unlocked so 7 square lots on Island 1 are purchasable
+    expansions: [1, 2, 3, 5, 6, 7, 9, 10, 11],
     items: STARTER_ITEMS.map((item) => ({
       ...item,
       collected_at: now - 300,
@@ -192,30 +239,89 @@ export function applyPacketCommands(
 
   for (const entry of commands) {
     const cmd = (entry.cmd ?? entry.command ?? '').toLowerCase();
+    const args = Array.isArray(entry.args) ? entry.args : [];
     if (!cmd) continue;
 
-    if (cmd.includes('collect') || cmd === 'collect_gold') {
+    if (cmd === 'activate' || cmd === 'start_farm' || cmd === 'grow_food' || cmd === 'plant' || cmd === 'farm_grow') {
+      const targetId = Number(entry.id ?? args[0]);
+      const cropIdxRaw = Number(args[1] ?? entry.amount ?? 0);
+      const cropIdx = Number.isFinite(cropIdxRaw)
+        ? Math.max(0, Math.min(FOOD_COLLECT_VALUES.length - 1, cropIdxRaw))
+        : 0;
+      const target = next.items.find((item) => item.id === targetId);
+      const cost = FOOD_COLLECT_PRICES[cropIdx] ?? 50;
+      if (target) {
+        if (next.gold >= cost) {
+          next.gold -= cost;
+        }
+        target.collected_at = nowSec;
+        target.attrs = { ...(target.attrs ?? {}), cp: cropIdx, al: 1 };
+      }
+    } else if (cmd === 'collect_farm' || cmd.includes('harvest') || cmd.includes('collect_food')) {
+      const targetId = Number(entry.id ?? args[0]);
+      const target = next.items.find((item) => item.id === targetId);
+      const cropIdxRaw = target?.attrs && typeof target.attrs.cp === 'number'
+        ? target.attrs.cp
+        : Number(args[1] ?? 0);
+      const cropIdx = Number.isFinite(cropIdxRaw)
+        ? Math.max(0, Math.min(FOOD_COLLECT_VALUES.length - 1, cropIdxRaw))
+        : 0;
+      const fallbackFood = FOOD_COLLECT_VALUES[cropIdx] ?? 150;
+      const fallbackXp = FOOD_COLLECT_XP[cropIdx] ?? 25;
+      const amount = Number(entry.amount ?? fallbackFood);
+      next.food += Number.isFinite(amount) && amount > 0 ? amount : fallbackFood;
+      next.xp += fallbackXp;
+      if (target) {
+        target.collected_at = nowSec;
+        target.attrs = { ...(target.attrs ?? {}), cp: cropIdx, al: 0 };
+      }
+    } else if (cmd.includes('collect') || cmd === 'collect_gold' || cmd === 'collect_habitat') {
+      const targetId = Number(entry.id ?? args[0]);
+      const target = next.items.find((item) => item.id === targetId);
       const amount = Number(entry.amount ?? 120);
       next.gold += Number.isFinite(amount) && amount > 0 ? amount : 120;
-    } else if (cmd.includes('harvest') || cmd.includes('collect_food')) {
-      const amount = Number(entry.amount ?? 150);
-      next.food += Number.isFinite(amount) && amount > 0 ? amount : 150;
-      next.xp += 10;
+      if (target) {
+        target.collected_at = nowSec;
+      }
+    } else if (cmd === 'expand' || cmd === 'buy_expansion' || cmd === 'expand_island' || cmd.includes('expand')) {
+      const requestedId = Number(entry.id ?? args[0]);
+      let expId = Number.isFinite(requestedId) && requestedId >= 1 && requestedId <= 32
+        ? requestedId
+        : 0;
+      if (!expId) {
+        for (let i = 1; i <= 32; i++) {
+          if (!next.expansions.includes(i)) {
+            expId = i;
+            break;
+          }
+        }
+      }
+      if (expId && !next.expansions.includes(expId)) {
+        const price = EXPANSION_PRICES[expId - 1]?.coins ?? 0;
+        if (price > 0 && next.gold >= price) {
+          next.gold -= price;
+        }
+        next.expansions.push(expId);
+        next.expansions.sort((a, b) => a - b);
+        next.xp += 100;
+      }
     } else if (cmd.includes('buy') || cmd.includes('build') || cmd === 'add_item') {
-      const itemId = Number(entry.item_id ?? 1000);
+      const itemId = Number(entry.item_id ?? args[0] ?? 1000);
       const nextId = next.items.reduce((max, item) => Math.max(max, item.id), 0) + 1;
+      const x = Number(entry.x ?? args[1] ?? 50);
+      const y = Number(entry.y ?? args[2] ?? 50);
       next.items.push({
         id: nextId,
         item_id: Number.isFinite(itemId) ? itemId : 1000,
-        x: Number(entry.x ?? 50),
-        y: Number(entry.y ?? 50),
+        x: Number.isFinite(x) ? x : 50,
+        y: Number.isFinite(y) ? y : 50,
         orientation: 0,
         level: 1,
         collected_at: nowSec,
       });
       next.xp += 15;
     } else if (cmd.includes('upgrade')) {
-      const targetId = Number(entry.id);
+      const targetId = Number(entry.id ?? args[0]);
       const target = next.items.find((item) => item.id === targetId);
       if (target) {
         const nextItemId = UPGRADE_MAP[target.item_id];
@@ -227,23 +333,25 @@ export function applyPacketCommands(
         }
       }
     } else if (cmd.includes('clean') || cmd.includes('clear')) {
-      const targetId = Number(entry.id);
+      const targetId = Number(entry.id ?? args[0]);
       next.items = next.items.filter((item) => item.id !== targetId);
       next.xp += 25;
       next.gold += 50;
-    } else if (cmd.includes('expand')) {
-      const nextExpId = next.expansions.length + 1;
-      if (!next.expansions.includes(nextExpId) && nextExpId <= 32) {
-        next.expansions.push(nextExpId);
-        next.xp += 100;
+    } else if (cmd.includes('speed_up') || cmd === 'finish') {
+      const targetId = Number(entry.id ?? args[0]);
+      const target = next.items.find((item) => item.id === targetId);
+      if (target) {
+        target.collected_at = nowSec - 86400;
+        if (next.cash > 0) next.cash -= 1;
       }
     } else if (cmd.includes('feed')) {
       if (next.food >= 50) {
         next.food -= 50;
         next.xp += 25;
         if (next.dragons && next.dragons.length > 0) {
-          const targetDragon = entry.id
-            ? next.dragons.find((d) => d.id === Number(entry.id))
+          const targetId = Number(entry.id ?? args[0]);
+          const targetDragon = Number.isFinite(targetId) && targetId > 0
+            ? next.dragons.find((d) => d.id === targetId)
             : next.dragons[0];
           if (targetDragon) {
             targetDragon.xp = (targetDragon.xp ?? 0) + 25;
@@ -254,20 +362,24 @@ export function applyPacketCommands(
         }
       }
     } else if (cmd.includes('claim_goal') || cmd.includes('claim_mission')) {
-      const goalId = Number(entry.id ?? 1);
+      const goalId = Number(entry.id ?? args[0] ?? 1);
       if (!next.completedGoals?.includes(goalId)) {
         next.completedGoals = [...(next.completedGoals ?? []), goalId];
         next.gold += 500;
         next.xp += 100;
       }
-    } else if (cmd.includes('move') && entry.id !== undefined) {
-      const target = next.items.find((item) => item.id === Number(entry.id));
+    } else if (cmd.includes('move')) {
+      const targetId = Number(entry.id ?? args[0]);
+      const target = next.items.find((item) => item.id === targetId);
       if (target) {
-        if (entry.x !== undefined) target.x = Number(entry.x);
-        if (entry.y !== undefined) target.y = Number(entry.y);
+        const x = entry.x ?? args[1];
+        const y = entry.y ?? args[2];
+        if (x !== undefined) target.x = Number(x);
+        if (y !== undefined) target.y = Number(y);
       }
-    } else if (cmd.includes('sell') && entry.id !== undefined) {
-      next.items = next.items.filter((item) => item.id !== Number(entry.id));
+    } else if (cmd.includes('sell')) {
+      const targetId = Number(entry.id ?? args[0]);
+      next.items = next.items.filter((item) => item.id !== targetId);
       next.gold += 100;
     }
   }
@@ -294,10 +406,10 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
       COLLECT_INTERVAL: { value: 60 },
       DAILY_BONUS: { value: [] },
       DAILY_BONUS_ENABLED: { value: 0 },
-      COLLECT_PRICE: { value: [] },
-      COLLECT_XP: { value: [] },
-      COLLECT_MINUTES: { value: [] },
-      COLLECT_VALUES: { value: [] },
+      COLLECT_PRICE: { value: FOOD_COLLECT_PRICES.map((g) => ({ g })) },
+      COLLECT_XP: { value: FOOD_COLLECT_XP },
+      COLLECT_MINUTES: { value: FOOD_COLLECT_MINUTES },
+      COLLECT_VALUES: { value: FOOD_COLLECT_VALUES },
       COLLECT_CHECK_DISABLED: { value: 1 },
       COLLECT_CHECK_MIN_LEVEL: { value: 1 },
       PVP_REWARD: { value: {} },
@@ -362,7 +474,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
       DRAGON_CARDS_TRY: { value: 0 },
       DRAGON_CARDS_SUPER_TRY: { value: 0 },
       OFFER_DISCOUNT: { value: 0 },
-      FARM_PRICE: { value: [] },
+      FARM_PRICE: { value: FOOD_COLLECT_PRICES },
       DRAGONARIUM_START_SLOTS: { value: 10 },
       DRAGONARIUM_SLOT_PRICE: { value: 10 },
       SEASON_DRAGON: { value: {} },
@@ -692,10 +804,10 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         id: 21,
         name: 'Deus Statue',
         description: 'A grand monument to Deus, master of dragons.',
-        type: 'b',
+        type: 'd',
         category_id: 4,
         subcategory_id: 1,
-        group_type: 'DECORATION',
+        group_type: 'DECO',
         in_store: 1,
         new_item: 0,
         width: 3,
@@ -1169,7 +1281,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         build_time: 60,
         xp: 200,
         min_level: 7,
-        img_name: '0030_habitat_water_a_1',
+        img_name: '0031_habitat_water_b_2',
         activation: 60,
         collect: 3500,
         collect_type: 'g',
@@ -1253,7 +1365,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         build_time: 90,
         xp: 300,
         min_level: 9,
-        img_name: '0034_habitat_electric_a_1',
+        img_name: '0035_habitat_electric_b_2',
         activation: 60,
         collect: 7500,
         collect_type: 'g',
@@ -1568,6 +1680,317 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         multiple_build_time: [],
         properties: { unlock_level: 1, enabled: 1, scale: 1 },
       },
+      // Additional verified S3 clearable obstacles & special buildings
+      {
+        id: 731,
+        name: 'Mossy Boulder',
+        description: 'An ancient mossy rock formation.',
+        type: 'o',
+        category_id: 5,
+        subcategory_id: 1,
+        group_type: 'OBSTACLE',
+        in_store: 0,
+        new_item: 0,
+        width: 2,
+        height: 2,
+        size_x: 2,
+        size_y: 2,
+        build_time: 25,
+        xp: 20,
+        min_level: 1,
+        img_name: '0731_stone3reskinart_building',
+        activation: 0,
+        collect: 0,
+        collect_type: 'g',
+        collect_xp: 0,
+        upgrades_to: 0,
+        velocity: 0,
+        display_order: 37,
+        building_limit_same_id: 999,
+        element_type: 'e',
+        cash: 0,
+        gid: 0,
+        cost: 120,
+        cost_type: 'gold',
+        costs: { g: 120 },
+        sell_price: { g: 60 },
+        costs_array: [],
+        sell_price_array: [],
+        multiple_costs: [],
+        multiple_sell_prices: [],
+        multiple_xp: [],
+        multiple_build_time: [],
+        properties: { unlock_level: 1, enabled: 1, scale: 1 },
+      },
+      {
+        id: 732,
+        name: 'Crystal Spire Rock',
+        description: 'A sharp rock laced with glowing minerals.',
+        type: 'o',
+        category_id: 5,
+        subcategory_id: 1,
+        group_type: 'OBSTACLE',
+        in_store: 0,
+        new_item: 0,
+        width: 2,
+        height: 2,
+        size_x: 2,
+        size_y: 2,
+        build_time: 35,
+        xp: 30,
+        min_level: 1,
+        img_name: '0732_stone4reskinart_building',
+        activation: 0,
+        collect: 0,
+        collect_type: 'g',
+        collect_xp: 0,
+        upgrades_to: 0,
+        velocity: 0,
+        display_order: 38,
+        building_limit_same_id: 999,
+        element_type: 'e',
+        cash: 0,
+        gid: 0,
+        cost: 220,
+        cost_type: 'gold',
+        costs: { g: 220 },
+        sell_price: { g: 110 },
+        costs_array: [],
+        sell_price_array: [],
+        multiple_costs: [],
+        multiple_sell_prices: [],
+        multiple_xp: [],
+        multiple_build_time: [],
+        properties: { unlock_level: 1, enabled: 1, scale: 1 },
+      },
+      {
+        id: 733,
+        name: 'Ancient Stone Cairn',
+        description: 'A weathered stone monument blocking expansion.',
+        type: 'o',
+        category_id: 5,
+        subcategory_id: 1,
+        group_type: 'OBSTACLE',
+        in_store: 0,
+        new_item: 0,
+        width: 2,
+        height: 2,
+        size_x: 2,
+        size_y: 2,
+        build_time: 50,
+        xp: 45,
+        min_level: 1,
+        img_name: '0733_stone5reskinart_building',
+        activation: 0,
+        collect: 0,
+        collect_type: 'g',
+        collect_xp: 0,
+        upgrades_to: 0,
+        velocity: 0,
+        display_order: 39,
+        building_limit_same_id: 999,
+        element_type: 'e',
+        cash: 0,
+        gid: 0,
+        cost: 350,
+        cost_type: 'gold',
+        costs: { g: 350 },
+        sell_price: { g: 175 },
+        costs_array: [],
+        sell_price_array: [],
+        multiple_costs: [],
+        multiple_sell_prices: [],
+        multiple_xp: [],
+        multiple_build_time: [],
+        properties: { unlock_level: 1, enabled: 1, scale: 1 },
+      },
+      {
+        id: 790,
+        name: 'Deus Emerald Tree',
+        description: 'A vibrant sacred tree with emerald leaves.',
+        type: 'o',
+        category_id: 5,
+        subcategory_id: 1,
+        group_type: 'OBSTACLE',
+        in_store: 0,
+        new_item: 0,
+        width: 2,
+        height: 2,
+        size_x: 2,
+        size_y: 2,
+        build_time: 70,
+        xp: 60,
+        min_level: 1,
+        img_name: '0790_treedeus2reskinart_building',
+        activation: 0,
+        collect: 0,
+        collect_type: 'g',
+        collect_xp: 0,
+        upgrades_to: 0,
+        velocity: 0,
+        display_order: 40,
+        building_limit_same_id: 999,
+        element_type: 'e',
+        cash: 0,
+        gid: 0,
+        cost: 400,
+        cost_type: 'gold',
+        costs: { g: 400 },
+        sell_price: { g: 200 },
+        costs_array: [],
+        sell_price_array: [],
+        multiple_costs: [],
+        multiple_sell_prices: [],
+        multiple_xp: [],
+        multiple_build_time: [],
+        properties: { unlock_level: 1, enabled: 1, scale: 1 },
+      },
+      {
+        id: 791,
+        name: 'Deus Starlight Tree',
+        description: 'A rare luminous tree gifted by Deus.',
+        type: 'o',
+        category_id: 5,
+        subcategory_id: 1,
+        group_type: 'OBSTACLE',
+        in_store: 0,
+        new_item: 0,
+        width: 2,
+        height: 2,
+        size_x: 2,
+        size_y: 2,
+        build_time: 90,
+        xp: 75,
+        min_level: 1,
+        img_name: '0791_treedeus3reskinart_building',
+        activation: 0,
+        collect: 0,
+        collect_type: 'g',
+        collect_xp: 0,
+        upgrades_to: 0,
+        velocity: 0,
+        display_order: 41,
+        building_limit_same_id: 999,
+        element_type: 'e',
+        cash: 0,
+        gid: 0,
+        cost: 600,
+        cost_type: 'gold',
+        costs: { g: 600 },
+        sell_price: { g: 300 },
+        costs_array: [],
+        sell_price_array: [],
+        multiple_costs: [],
+        multiple_sell_prices: [],
+        multiple_xp: [],
+        multiple_build_time: [],
+        properties: { unlock_level: 1, enabled: 1, scale: 1 },
+      },
+      {
+        id: 22,
+        name: 'Training Center',
+        description: 'Train your dragons to unlock stronger attacks.',
+        type: 'b',
+        category_id: 1,
+        subcategory_id: 1,
+        group_type: 'BUILDING',
+        in_store: 1,
+        new_item: 0,
+        width: 4,
+        height: 4,
+        size_x: 4,
+        size_y: 4,
+        build_time: 45,
+        xp: 200,
+        min_level: 7,
+        img_name: '0022_training_center',
+        activation: 0,
+        collect: 0,
+        collect_type: 'g',
+        collect_xp: 0,
+        upgrades_to: 0,
+        velocity: 0,
+        display_order: 6,
+        building_limit_same_id: 1,
+        element_type: 'e',
+        cash: 0,
+        gid: 0,
+        cost: 15000,
+        cost_type: 'gold',
+        costs: { g: 15000 },
+        sell_price: { g: 7500 },
+        costs_array: [],
+        sell_price_array: [],
+        multiple_costs: [],
+        multiple_sell_prices: [],
+        multiple_xp: [],
+        multiple_build_time: [],
+        properties: { unlock_level: 7, enabled: 1, scale: 1 },
+      },
+      // ==========================================
+      // DECORATIONS ACROSS LEVELS (VERIFIED S3)
+      // ==========================================
+      ...(
+        [
+          { id: 801, name: 'Garden Bush', desc: 'A tidy green hedge for your island.', img: '0734_treebush1reskinart_building', sz: 1, minLvl: 1, cost: 100, xp: 10 },
+          { id: 802, name: 'Stone Path Marker', desc: 'A decorative mossy trail stone.', img: '0045_stone_1', sz: 1, minLvl: 1, cost: 150, xp: 15 },
+          { id: 803, name: 'Blooming Shrub', desc: 'Adds bright petals to any corner.', img: '0735_treebush2reskinart_building', sz: 1, minLvl: 2, cost: 250, xp: 20 },
+          { id: 804, name: 'Carved Island Rock', desc: 'Hand-shaped rock accent.', img: '0046_stone_2', sz: 2, minLvl: 2, cost: 400, xp: 30 },
+          { id: 805, name: 'Royal Fountain', desc: 'An ornate marble fountain flowing with clear water.', img: '0059_fountain', sz: 2, minLvl: 3, cost: 1200, xp: 60 },
+          { id: 806, name: 'Runed Monolith', desc: 'A decorative stone pillar.', img: '0047_stone_3', sz: 2, minLvl: 3, cost: 750, xp: 45 },
+          { id: 807, name: 'Whispering Pine', desc: 'Tall ornamental pine tree.', img: '0049_tree_2', sz: 2, minLvl: 4, cost: 900, xp: 50 },
+          { id: 808, name: 'Ancient Oak', desc: 'A grand shaded oak for dragon paths.', img: '0050_tree_3', sz: 2, minLvl: 4, cost: 1500, xp: 75 },
+          { id: 809, name: 'Granite Cairn', desc: 'Balanced stone sculpture.', img: '0076_stone_4', sz: 2, minLvl: 5, cost: 1800, xp: 90 },
+          { id: 810, name: 'Emerald Canopy', desc: 'Ornamental lush forest tree.', img: '0736_tree3reskinart_building', sz: 2, minLvl: 5, cost: 2200, xp: 100 },
+          { id: 811, name: 'Mossy Relic Stone', desc: 'Ancient mossy garden centerpiece.', img: '0731_stone3reskinart_building', sz: 2, minLvl: 6, cost: 3000, xp: 120 },
+          { id: 812, name: 'Elder Sanctuary Tree', desc: 'Majestic golden-green sanctuary tree.', img: '0737_tree4reskinart_building', sz: 2, minLvl: 6, cost: 3500, xp: 140 },
+          { id: 813, name: 'Mineral Spire', desc: 'Decorative crystal-studded boulder.', img: '0732_stone4reskinart_building', sz: 2, minLvl: 8, cost: 5000, xp: 180 },
+          { id: 814, name: 'Deus Golden Tree', desc: 'Sacred tree shimmering in sunlight.', img: '0789_treedeus1reskinart_building', sz: 2, minLvl: 8, cost: 7500, xp: 240 },
+          { id: 815, name: 'Imperial Stone Shrine', desc: 'Tall carved monument for high-level islands.', img: '0733_stone5reskinart_building', sz: 2, minLvl: 10, cost: 10000, xp: 300 },
+          { id: 816, name: 'Deus Emerald Tree', desc: 'Rare emerald-crowned centerpiece tree.', img: '0790_treedeus2reskinart_building', sz: 2, minLvl: 10, cost: 12500, xp: 350 },
+          { id: 817, name: 'Deus Starlight Tree', desc: 'Radiant collector tree for master islands.', img: '0791_treedeus3reskinart_building', sz: 2, minLvl: 12, cost: 18000, xp: 450 },
+        ] as const
+      ).map((d, idx) => ({
+        id: d.id,
+        name: d.name,
+        description: d.desc,
+        type: 'd',
+        category_id: 4,
+        subcategory_id: 1,
+        group_type: 'DECO',
+        in_store: 1,
+        new_item: 0,
+        width: d.sz,
+        height: d.sz,
+        size_x: d.sz,
+        size_y: d.sz,
+        build_time: 0,
+        xp: d.xp,
+        min_level: d.minLvl,
+        img_name: d.img,
+        activation: 0,
+        collect: 0,
+        collect_type: 'g',
+        collect_xp: 0,
+        upgrades_to: 0,
+        velocity: 0,
+        display_order: 50 + idx,
+        building_limit_same_id: 99,
+        element_type: 'e',
+        cash: 0,
+        gid: 0,
+        cost: d.cost,
+        cost_type: 'gold',
+        costs: { g: d.cost },
+        sell_price: { g: Math.floor(d.cost / 2) },
+        costs_array: [],
+        sell_price_array: [],
+        multiple_costs: [],
+        multiple_sell_prices: [],
+        multiple_xp: [],
+        multiple_build_time: [],
+        properties: { unlock_level: d.minLvl, enabled: 1, scale: 1 },
+      })),
 
       // ==========================================
       // EXPANSION TILE DUMMY ITEM
@@ -1795,7 +2218,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         properties: {},
       },
       {
-        id: 1026,
+        id: 1031,
         name: 'Electric Dragon',
         description: 'A spark-filled lightning dragon.',
         type: 'u',
@@ -1850,7 +2273,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         cash: 0,
         gid: 0,
         min_level: 3,
-        img_name: '1026_dragon_electric_a',
+        img_name: '1031_dragon_electric_b',
         properties: {},
       },
     ],
@@ -2010,7 +2433,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
       { id: 31, x: 82, y: 38, islandID: 1 },
       { id: 32, x: 88, y: 38, islandID: 1 },
     ],
-    expansion_prices: [],
+    expansion_prices: EXPANSION_PRICES,
     subcategories: [],
     skills: [],
     findable_items: [],
@@ -2498,6 +2921,44 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
     reward_system: {},
     rewards_config: [],
   };
+}
+
+export function applyTranslationOverrides(raw: unknown): unknown {
+  if (!Array.isArray(raw)) {
+    return raw;
+  }
+  const items = (buildGameConfigPayload('5.1.1').items as Array<{
+    id: number;
+    name?: string;
+    description?: string;
+    group_type?: string;
+  }>) ?? [];
+  const overrides = new Map<string, string>();
+  for (const item of items) {
+    if (item.group_type === 'DECO' || item.group_type === 'OBSTACLE') {
+      if (item.name) overrides.set(`tid_building_${item.id}_name`, item.name);
+      if (item.description) overrides.set(`tid_building_${item.id}_description`, item.description);
+    }
+  }
+  const seen = new Set<string>();
+  const patched = raw.map((entry) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      return entry;
+    }
+    const obj = entry as Record<string, unknown>;
+    const keys = Object.keys(obj);
+    if (keys.length === 1 && overrides.has(keys[0])) {
+      seen.add(keys[0]);
+      return { [keys[0]]: overrides.get(keys[0]) };
+    }
+    return entry;
+  });
+  for (const [k, v] of overrides.entries()) {
+    if (!seen.has(k)) {
+      patched.push({ [k]: v });
+    }
+  }
+  return patched;
 }
 
 export function buildActiveGoals(state: PlayerState): unknown[] {

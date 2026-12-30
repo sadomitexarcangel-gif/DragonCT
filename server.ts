@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   applyPacketCommands,
+  applyTranslationOverrides,
   buildActiveGoals,
   buildGameConfigPayload,
   buildPlayerInfoPayload,
@@ -270,14 +271,20 @@ async function startServer() {
     if (endpoint === 'packet.php') {
       const cmds = parseCommandsFromBody(req.body);
       if (cmds.length > 0) {
+        console.log('[SRV:packet.php]', JSON.stringify(cmds).slice(0, 400));
         playerState = applyPacketCommands(playerState, cmds);
         savePlayerState(playerState);
+      } else if (req.body && Object.keys(req.body).length > 0) {
+        console.log('[SRV:packet.php:raw]', JSON.stringify(req.body).slice(0, 400));
       }
       const signed = signDragonCityResponse({
         result: 'ok',
         timestamp: Math.floor(Date.now() / 1000),
       });
-      addLog(req.method, req.path, queryStr, 200, `Processed ${cmds.length} command(s)`);
+      const summary = cmds.length > 0
+        ? cmds.map((c) => c.cmd ?? c.command ?? '?').join(', ')
+        : '0 command(s)';
+      addLog(req.method, req.path, queryStr, 200, `Processed: ${summary}`);
       return res.type('text/plain; charset=utf-8').send(signed);
     }
 
@@ -492,9 +499,21 @@ async function startServer() {
       return res.status(400).send('Invalid path');
     }
     const cached = path.join(STATIC_CACHE_DIR, 'translations', relPath);
+    const sendWithOverrides = (buf: Buffer, note: string) => {
+      try {
+        const parsed = JSON.parse(buf.toString('utf8')) as unknown;
+        const patched = applyTranslationOverrides(parsed);
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache');
+        addLog('GET', `/sp-translations/${relPath}`, '', 200, note);
+        return res.send(JSON.stringify(patched));
+      } catch {
+        addLog('GET', `/sp-translations/${relPath}`, '', 200, note);
+        return res.send(buf);
+      }
+    };
     if (fs.existsSync(cached) && fs.statSync(cached).isFile()) {
-      addLog('GET', `/sp-translations/${relPath}`, '', 200, 'Disk cache');
-      return res.sendFile(cached);
+      return sendWithOverrides(fs.readFileSync(cached), 'Disk cache (+labels)');
     }
     const upstreamUrl = `https://sp-translations.socialpointgames.com/${relPath}`;
     try {
@@ -507,10 +526,7 @@ async function startServer() {
       const buf = Buffer.from(arrayBuf);
       fs.mkdirSync(path.dirname(cached), { recursive: true });
       fs.writeFileSync(cached, buf);
-      const ctype = upstream.headers.get('content-type');
-      if (ctype) res.setHeader('Content-Type', ctype);
-      addLog('GET', `/sp-translations/${relPath}`, '', 200, `Cached translation (${buf.length}B)`);
-      return res.send(buf);
+      return sendWithOverrides(buf, `Cached translation (${buf.length}B +labels)`);
     } catch {
       addLog('GET', `/sp-translations/${relPath}`, '', 200, 'Translation fallback');
       return res.status(200).json({});

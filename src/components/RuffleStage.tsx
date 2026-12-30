@@ -30,8 +30,8 @@ interface RuffleStageProps {
   onStageError: (err: string) => void;
 }
 
-const TARGET_MIN_DESKTOP_WIDTH = 960;
-const TARGET_MIN_DESKTOP_HEIGHT = 600;
+const TARGET_MIN_DESKTOP_WIDTH = 720;
+const TARGET_MIN_DESKTOP_HEIGHT = 430;
 
 let ruffleScriptPromise: Promise<void> | null = null;
 
@@ -153,7 +153,7 @@ export function RuffleStage({
     let dprOverridden = false;
 
     const updateDprCap = () => {
-      const targetDpr = isFullscreen ? 1 : Math.min(nativeDpr, 1.25);
+      const targetDpr = isFullscreen ? Math.min(nativeDpr, 1.75) : Math.min(nativeDpr, 2);
       if (nativeDpr <= targetDpr) return;
       try {
         Object.defineProperty(window, 'devicePixelRatio', {

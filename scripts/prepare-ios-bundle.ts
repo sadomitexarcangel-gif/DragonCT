@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  applyTranslationOverrides,
   buildGameConfigPayload,
   buildPlayerInfoPayload,
   compareVersionsDesc,
@@ -49,15 +50,22 @@ const STARTER_RAW_TEXTURES = [
   'assets/spritesheets/buildings/0028_habitat_fire_a_1/0028_habitat_fire_a_1_ss0.atf',
   'assets/spritesheets/buildings/0029_habitat_fire_a_2/0029_habitat_fire_a_2_ss0.atf',
   'assets/spritesheets/buildings/0030_habitat_water_a_1/0030_habitat_water_a_1_ss0.atf',
+  'assets/spritesheets/buildings/0031_habitat_water_b_2/0031_habitat_water_b_2_ss0.atf',
   'assets/spritesheets/buildings/0034_habitat_electric_a_1/0034_habitat_electric_a_1_ss0.atf',
+  'assets/spritesheets/buildings/0035_habitat_electric_b_2/0035_habitat_electric_b_2_ss0.atf',
+  'assets/spritesheets/buildings/0059_fountain/0059_fountain_ss0.atf',
   'assets/spritesheets/buildings/0130_dragonarium/0130_dragonarium_ss0.atf',
   'assets/spritesheets/buildings/0729_stone1reskinart_building/0729_stone1reskinart_building_ss0.atf',
   'assets/spritesheets/buildings/0730_stone2reskinart_building/0730_stone2reskinart_building_ss0.atf',
+  'assets/spritesheets/buildings/0731_stone3reskinart_building/0731_stone3reskinart_building_ss0.atf',
+  'assets/spritesheets/buildings/0732_stone4reskinart_building/0732_stone4reskinart_building_ss0.atf',
+  'assets/spritesheets/buildings/0733_stone5reskinart_building/0733_stone5reskinart_building_ss0.atf',
   'assets/spritesheets/buildings/0734_treebush1reskinart_building/0734_treebush1reskinart_building_ss0.atf',
   'assets/spritesheets/buildings/0735_treebush2reskinart_building/0735_treebush2reskinart_building_ss0.atf',
   'assets/spritesheets/buildings/0736_tree3reskinart_building/0736_tree3reskinart_building_ss0.atf',
   'assets/spritesheets/buildings/0737_tree4reskinart_building/0737_tree4reskinart_building_ss0.atf',
   'assets/spritesheets/buildings/0789_treedeus1reskinart_building/0789_treedeus1reskinart_building_ss0.atf',
+  'assets/spritesheets/buildings/0790_treedeus2reskinart_building/0790_treedeus2reskinart_building_ss0.atf',
 ];
 
 const STARTER_STATIC_FILES = [
@@ -78,15 +86,22 @@ const STARTER_STATIC_FILES = [
   'assets/spritesheets/buildings/0028_habitat_fire_a_1/0028_habitat_fire_a_1_ss0.xml',
   'assets/spritesheets/buildings/0029_habitat_fire_a_2/0029_habitat_fire_a_2_ss0.xml',
   'assets/spritesheets/buildings/0030_habitat_water_a_1/0030_habitat_water_a_1_ss0.xml',
+  'assets/spritesheets/buildings/0031_habitat_water_b_2/0031_habitat_water_b_2_ss0.xml',
   'assets/spritesheets/buildings/0034_habitat_electric_a_1/0034_habitat_electric_a_1_ss0.xml',
+  'assets/spritesheets/buildings/0035_habitat_electric_b_2/0035_habitat_electric_b_2_ss0.xml',
+  'assets/spritesheets/buildings/0059_fountain/0059_fountain_ss0.xml',
   'assets/spritesheets/buildings/0130_dragonarium/0130_dragonarium_ss0.xml',
   'assets/spritesheets/buildings/0729_stone1reskinart_building/0729_stone1reskinart_building_ss0.xml',
   'assets/spritesheets/buildings/0730_stone2reskinart_building/0730_stone2reskinart_building_ss0.xml',
+  'assets/spritesheets/buildings/0731_stone3reskinart_building/0731_stone3reskinart_building_ss0.xml',
+  'assets/spritesheets/buildings/0732_stone4reskinart_building/0732_stone4reskinart_building_ss0.xml',
+  'assets/spritesheets/buildings/0733_stone5reskinart_building/0733_stone5reskinart_building_ss0.xml',
   'assets/spritesheets/buildings/0734_treebush1reskinart_building/0734_treebush1reskinart_building_ss0.xml',
   'assets/spritesheets/buildings/0735_treebush2reskinart_building/0735_treebush2reskinart_building_ss0.xml',
   'assets/spritesheets/buildings/0736_tree3reskinart_building/0736_tree3reskinart_building_ss0.xml',
   'assets/spritesheets/buildings/0737_tree4reskinart_building/0737_tree4reskinart_building_ss0.xml',
   'assets/spritesheets/buildings/0789_treedeus1reskinart_building/0789_treedeus1reskinart_building_ss0.xml',
+  'assets/spritesheets/buildings/0790_treedeus2reskinart_building/0790_treedeus2reskinart_building_ss0.xml',
   'assets/fonts/en_CurseCasual3.swf',
   'assets/fonts/en_ArialRoundedBold.swf',
   'assets/sprites/islands/island_1_f.swf',
@@ -274,7 +289,13 @@ async function main() {
     if (buf) {
       const outPath = path.join(dcStaticOut, 'translations', rel);
       fs.mkdirSync(path.dirname(outPath), { recursive: true });
-      fs.writeFileSync(outPath, buf);
+      try {
+        const parsed = JSON.parse(buf.toString('utf8')) as unknown;
+        const patched = applyTranslationOverrides(parsed);
+        fs.writeFileSync(outPath, JSON.stringify(patched));
+      } catch {
+        fs.writeFileSync(outPath, buf);
+      }
     }
   }
 
