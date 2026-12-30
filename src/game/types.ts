@@ -55,6 +55,7 @@ export interface PlayerState {
   expansions: number[];
   items: PlayerItem[];
   dragons?: PlayerDragon[];
+  work?: Record<string, unknown[]>;
   completedGoals?: number[];
   gifts: unknown[];
   updatedAt: number;

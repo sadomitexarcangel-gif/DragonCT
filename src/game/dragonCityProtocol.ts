@@ -23,6 +23,7 @@ export const DRAGON_CITY_SERVER_SECRET = 'RGhXbiy4xEeDnSNX1oBG';
 export const DRAGON_CITY_CLIENT_SECRET = 'A8jTJHfoObvbiVM3ibAU';
 
 export interface PacketCommand {
+  number?: number;
   cmd?: string;
   command?: string;
   id?: number;
@@ -31,6 +32,12 @@ export interface PacketCommand {
   y?: number;
   amount?: number;
   args?: unknown[];
+}
+
+export interface PacketCommandResponse {
+  number: number;
+  cmd: string;
+  result: unknown;
 }
 
 export function parseSwfVersionMeta(filename: string, sizeBytes: number): SwfVersionMeta | null {
@@ -127,118 +134,92 @@ export const DRAGON_FEED_COSTS: Array<{ level: number; food: number }> = [
 ].map((food, idx) => ({ level: idx + 1, food }));
 
 // 10x10 expansion block layout (Base_sec_5.1.1.swf uses 8p.6$a = 10 tiles per expansion block).
-// Island 1 spans gx in [3..6], gy in [3..6] (world tiles 30..69 x 30..69).
-// Owned starter 3x3 safe zone: expansions [1,2,3,5,6,7,9,10,11] => world tiles 30..59 x 30..59.
+// Starter Island terrain (`tiled_islands_a_01`) spans ~26x28 isometric tiles, centered cleanly
+// over a 3x3 grid gx in [3..5], gy in [3..5] (world tiles 30..59 x 30..59) with position_canvas [22, -18].
+// Owned starter 2x2 safe zone: expansions [1, 2, 4, 5] => world tiles 30..49 x 30..49;
+// locked plots [3, 6, 7, 8, 9] sit cleanly inside the island grass perimeter.
 export const EXPANSION_BLOCKS: Array<{ id: number; x: number; y: number; islandID: number }> = [
-  // Island 1 (Starter Island: 4x4 grid of 10x10 blocks)
+  // Island 1 (Starter Island: 3x3 grid of 10x10 blocks inside terrain bounds)
   { id: 1, x: 3, y: 3, islandID: 0 },
   { id: 2, x: 4, y: 3, islandID: 0 },
   { id: 3, x: 5, y: 3, islandID: 0 },
-  { id: 4, x: 6, y: 3, islandID: 0 },
-  { id: 5, x: 3, y: 4, islandID: 0 },
-  { id: 6, x: 4, y: 4, islandID: 0 },
-  { id: 7, x: 5, y: 4, islandID: 0 },
-  { id: 8, x: 6, y: 4, islandID: 0 },
-  { id: 9, x: 3, y: 5, islandID: 0 },
-  { id: 10, x: 4, y: 5, islandID: 0 },
-  { id: 11, x: 5, y: 5, islandID: 0 },
-  { id: 12, x: 6, y: 5, islandID: 0 },
-  { id: 13, x: 3, y: 6, islandID: 0 },
-  { id: 14, x: 4, y: 6, islandID: 0 },
-  { id: 15, x: 5, y: 6, islandID: 0 },
-  { id: 16, x: 6, y: 6, islandID: 0 },
+  { id: 4, x: 3, y: 4, islandID: 0 },
+  { id: 5, x: 4, y: 4, islandID: 0 },
+  { id: 6, x: 5, y: 4, islandID: 0 },
+  { id: 7, x: 3, y: 5, islandID: 0 },
+  { id: 8, x: 4, y: 5, islandID: 0 },
+  { id: 9, x: 5, y: 5, islandID: 0 },
   // Island 2 (Lava Island: 4x4 grid)
-  { id: 17, x: 7, y: 2, islandID: 1 },
-  { id: 18, x: 8, y: 2, islandID: 1 },
-  { id: 19, x: 9, y: 2, islandID: 1 },
-  { id: 20, x: 10, y: 2, islandID: 1 },
-  { id: 21, x: 7, y: 3, islandID: 1 },
-  { id: 22, x: 8, y: 3, islandID: 1 },
-  { id: 23, x: 9, y: 3, islandID: 1 },
-  { id: 24, x: 10, y: 3, islandID: 1 },
-  { id: 25, x: 7, y: 4, islandID: 1 },
-  { id: 26, x: 8, y: 4, islandID: 1 },
-  { id: 27, x: 9, y: 4, islandID: 1 },
-  { id: 28, x: 10, y: 4, islandID: 1 },
-  { id: 29, x: 7, y: 5, islandID: 1 },
-  { id: 30, x: 8, y: 5, islandID: 1 },
-  { id: 31, x: 9, y: 5, islandID: 1 },
-  { id: 32, x: 10, y: 5, islandID: 1 },
+  { id: 10, x: 7, y: 2, islandID: 1 },
+  { id: 11, x: 8, y: 2, islandID: 1 },
+  { id: 12, x: 9, y: 2, islandID: 1 },
+  { id: 13, x: 10, y: 2, islandID: 1 },
+  { id: 14, x: 7, y: 3, islandID: 1 },
+  { id: 15, x: 8, y: 3, islandID: 1 },
+  { id: 16, x: 9, y: 3, islandID: 1 },
+  { id: 17, x: 10, y: 3, islandID: 1 },
+  { id: 18, x: 7, y: 4, islandID: 1 },
+  { id: 19, x: 8, y: 4, islandID: 1 },
+  { id: 20, x: 9, y: 4, islandID: 1 },
+  { id: 21, x: 10, y: 4, islandID: 1 },
+  { id: 22, x: 7, y: 5, islandID: 1 },
+  { id: 23, x: 8, y: 5, islandID: 1 },
+  { id: 24, x: 9, y: 5, islandID: 1 },
+  { id: 25, x: 10, y: 5, islandID: 1 },
 ];
 
-// Starter island items: mathematically verified inside owned tiles [30..59] x [30..59]
-// with zero footprint collisions (Dragon City anchors at bottom-right [tx-w+1..tx] x [ty-h+1..ty])
-// and avoiding (gx*10+9, gy*10+9) expansion marker corners.
+// Starter island items: placed strictly inside owned 2x2 safe zone [30..49] x [30..49]
+// with zero bounding-box collisions and clear of (gx*10+9, gy*10+9) expansion markers.
 export const STARTER_ITEMS: PlayerItem[] = [
-  // Incubator / Hatchery (4x4): anchor (50, 38) -> bounds [47..50] x [35..38]
-  { id: 1, item_id: 1, x: 50, y: 38, orientation: 0, level: 1, collected_at: 0, units: [], attrs: {} },
-  // Breeding Mountain (4x4): anchor (44, 38) -> bounds [41..44] x [35..38]
-  { id: 2, item_id: 19, x: 44, y: 38, orientation: 0, level: 1, collected_at: 0 },
-  // Food Farm L1 (3x3): anchor (50, 44) -> bounds [48..50] x [42..44], cp is 1-indexed (1 -> 50 food)
-  { id: 3, item_id: 16, x: 50, y: 44, orientation: 0, level: 1, collected_at: 0, attrs: { cp: 1, al: 0 } },
-  // Big Food Farm L2 (3x3): anchor (50, 48) -> bounds [48..50] x [46..48], cp is 1-indexed (2 -> 150 food)
-  { id: 4, item_id: 17, x: 50, y: 48, orientation: 0, level: 2, collected_at: 0, attrs: { cp: 2, al: 0 } },
-  // Terra Habitat L1 (4x4): anchor (38, 44) -> bounds [35..38] x [41..44] - holds Terra Dragon
-  { id: 5, item_id: 26, x: 38, y: 44, orientation: 0, level: 1, collected_at: 0, units: [1011], attrs: { d: [1011] } },
-  // Flame Habitat L1 (4x4): anchor (44, 44) -> bounds [41..44] x [41..44] - holds Flame Dragon
-  { id: 6, item_id: 28, x: 44, y: 44, orientation: 0, level: 1, collected_at: 0, units: [1020], attrs: { d: [1020] } },
-  // Sea Habitat L1 (4x4): anchor (38, 50) -> bounds [35..38] x [47..50] - holds Sea Dragon
-  { id: 7, item_id: 30, x: 38, y: 50, orientation: 0, level: 1, collected_at: 0, units: [1033], attrs: { d: [1033] } },
-  // Electric Habitat L1 (4x4): anchor (44, 50) -> bounds [41..44] x [47..50] - holds Electric Dragon
-  { id: 8, item_id: 34, x: 44, y: 50, orientation: 0, level: 1, collected_at: 0, units: [1031], attrs: { d: [1031] } },
-  // Deus Statue (3x3): anchor (38, 38) -> bounds [36..38] x [36..38]
-  { id: 9, item_id: 21, x: 38, y: 38, orientation: 0, level: 1, collected_at: 0 },
-  // Dragonarium (3x3): anchor (48, 55) -> bounds [46..48] x [53..55]
-  { id: 10, item_id: 130, x: 48, y: 55, orientation: 0, level: 1, collected_at: 0 },
-  // Royal Fountain deco (2x2): anchor (42, 40) -> bounds [41..42] x [39..40]
-  { id: 11, item_id: 805, x: 42, y: 40, orientation: 0, level: 1, collected_at: 0 },
-  // Clearable trees, bushes & boulders spread naturally across Starter Island (never blocking farms!)
-  // Tree 3 (2x2): bounds [54..55] x [43..44]
-  { id: 12, item_id: 736, x: 55, y: 44, orientation: 0, level: 1, collected_at: 0 },
-  // Bush 1 (1x1): [40, 40]
-  { id: 13, item_id: 734, x: 40, y: 40, orientation: 0, level: 1, collected_at: 0 },
-  // Bush 2 (1x1): [40, 45]
-  { id: 14, item_id: 735, x: 40, y: 45, orientation: 0, level: 1, collected_at: 0 },
-  // Stone 1 (2x2): bounds [53..54] x [34..35]
-  { id: 15, item_id: 729, x: 54, y: 35, orientation: 0, level: 1, collected_at: 0 },
-  // Tree 4 (2x2): bounds [54..55] x [47..48]
-  { id: 16, item_id: 737, x: 55, y: 48, orientation: 0, level: 1, collected_at: 0 },
-  // Deus Tree (2x2): bounds [52..53] x [52..53]
-  { id: 17, item_id: 789, x: 53, y: 53, orientation: 0, level: 1, collected_at: 0 },
-  // Stone 2 (2x2): bounds [33..34] x [47..48]
-  { id: 18, item_id: 730, x: 34, y: 48, orientation: 0, level: 1, collected_at: 0 },
-  // Stone 3 (2x2): bounds [33..34] x [36..37]
-  { id: 19, item_id: 731, x: 34, y: 37, orientation: 0, level: 1, collected_at: 0 },
-  // Bush 1 (1x1): [46, 40]
-  { id: 20, item_id: 734, x: 46, y: 40, orientation: 0, level: 1, collected_at: 0 },
-  // Bush 2 (1x1): [51, 51]
-  { id: 21, item_id: 735, x: 51, y: 51, orientation: 0, level: 1, collected_at: 0 },
-  // Tree 3 (2x2): bounds [54..55] x [38..39] - greenery next to Hatchery
-  { id: 22, item_id: 736, x: 55, y: 39, orientation: 0, level: 1, collected_at: 0 },
-  // Deus Emerald Tree (2x2): bounds [39..40] x [53..54]
-  { id: 23, item_id: 790, x: 40, y: 54, orientation: 0, level: 1, collected_at: 0 },
-  // Tree 4 (2x2): bounds [43..44] x [53..54]
-  { id: 24, item_id: 737, x: 44, y: 54, orientation: 0, level: 1, collected_at: 0 },
-  // Outer owned perimeter greenery & rocks (gx=3,5 / gy=3,5)
-  // Tree 3 (2x2): bounds [32..33] x [32..33]
-  { id: 25, item_id: 736, x: 33, y: 33, orientation: 0, level: 1, collected_at: 0 },
-  // Stone 1 (2x2): bounds [46..47] x [31..32]
-  { id: 26, item_id: 729, x: 47, y: 32, orientation: 0, level: 1, collected_at: 0 },
-  // Deus Starlight Tree (2x2): bounds [56..57] x [54..55]
-  { id: 27, item_id: 791, x: 57, y: 55, orientation: 0, level: 1, collected_at: 0 },
-  // Bush 2 (1x1): [56, 42]
-  { id: 28, item_id: 735, x: 56, y: 42, orientation: 0, level: 1, collected_at: 0 },
-  // Stone 2 (2x2): bounds [35..36] x [54..55]
-  { id: 29, item_id: 730, x: 36, y: 55, orientation: 0, level: 1, collected_at: 0 },
-  // Tree 4 (2x2): bounds [41..42] x [32..33]
-  { id: 30, item_id: 737, x: 42, y: 33, orientation: 0, level: 1, collected_at: 0 },
+  // Hatchery / Incubator (4x4): anchor (46, 35) -> [43..46] x [32..35]
+  { id: 1, item_id: 1, x: 46, y: 35, orientation: 0, level: 1, collected_at: 0, units: [], attrs: {} },
+  // Breeding Mountain (4x4): anchor (41, 35) -> [38..41] x [32..35]
+  { id: 2, item_id: 19, x: 41, y: 35, orientation: 0, level: 1, collected_at: 0 },
+  // Food Farm L1 (3x3): anchor (47, 41) -> [45..47] x [39..41], idle (cp=0) so Grow Food is active
+  { id: 3, item_id: 16, x: 47, y: 41, orientation: 0, level: 1, collected_at: 0, attrs: { cp: 0, al: 0 } },
+  // Big Food Farm L2 (3x3): anchor (47, 45) -> [45..47] x [43..45], cp=2 ready to harvest
+  { id: 4, item_id: 17, x: 47, y: 45, orientation: 0, level: 2, collected_at: 0, attrs: { cp: 2, al: 0 } },
+  // Terra Habitat L1 (4x4): anchor (37, 41) -> [34..37] x [38..41] - holds Terra Dragon
+  { id: 5, item_id: 26, x: 37, y: 41, orientation: 0, level: 1, collected_at: 0, units: [1011], attrs: { d: [1011] } },
+  // Flame Habitat L1 (4x4): anchor (43, 41) -> [40..43] x [38..41] - holds Flame Dragon
+  { id: 6, item_id: 28, x: 43, y: 41, orientation: 0, level: 1, collected_at: 0, units: [1020], attrs: { d: [1020] } },
+  // Sea Habitat L1 (4x4): anchor (37, 46) -> [34..37] x [43..46] - holds Sea Dragon
+  { id: 7, item_id: 30, x: 37, y: 46, orientation: 0, level: 1, collected_at: 0, units: [1033], attrs: { d: [1033] } },
+  // Electric Habitat L1 (4x4): anchor (43, 46) -> [40..43] x [43..46] - holds Electric Dragon
+  { id: 8, item_id: 34, x: 43, y: 46, orientation: 0, level: 1, collected_at: 0, units: [1031], attrs: { d: [1031] } },
+  // Deus Statue (3x3): anchor (36, 35) -> [34..36] x [33..35]
+  { id: 9, item_id: 21, x: 36, y: 35, orientation: 0, level: 1, collected_at: 0 },
+  // Dragonarium (3x3): anchor (47, 48) -> [45..47] x [46..48]
+  { id: 10, item_id: 130, x: 47, y: 48, orientation: 0, level: 1, collected_at: 0 },
+  // Royal Fountain deco (2x2): anchor (38, 37) -> [37..38] x [36..37]
+  { id: 11, item_id: 805, x: 38, y: 37, orientation: 0, level: 1, collected_at: 0 },
+  // Clearable trees, bushes & boulders inside [30..48] x [30..48]
+  { id: 12, item_id: 736, x: 32, y: 32, orientation: 0, level: 1, collected_at: 0 },
+  { id: 13, item_id: 734, x: 38, y: 42, orientation: 0, level: 1, collected_at: 0 },
+  { id: 14, item_id: 735, x: 38, y: 44, orientation: 0, level: 1, collected_at: 0 },
+  { id: 15, item_id: 729, x: 48, y: 31, orientation: 0, level: 1, collected_at: 0 },
+  { id: 16, item_id: 737, x: 32, y: 36, orientation: 0, level: 1, collected_at: 0 },
+  { id: 17, item_id: 789, x: 32, y: 41, orientation: 0, level: 1, collected_at: 0 },
+  { id: 18, item_id: 730, x: 32, y: 46, orientation: 0, level: 1, collected_at: 0 },
+  { id: 19, item_id: 731, x: 36, y: 48, orientation: 0, level: 1, collected_at: 0 },
+  { id: 20, item_id: 734, x: 40, y: 37, orientation: 0, level: 1, collected_at: 0 },
+  { id: 21, item_id: 735, x: 44, y: 37, orientation: 0, level: 1, collected_at: 0 },
+  { id: 22, item_id: 736, x: 48, y: 37, orientation: 0, level: 1, collected_at: 0 },
+  { id: 23, item_id: 790, x: 41, y: 48, orientation: 0, level: 1, collected_at: 0 },
+  { id: 24, item_id: 737, x: 43, y: 48, orientation: 0, level: 1, collected_at: 0 },
+  { id: 25, item_id: 736, x: 36, y: 31, orientation: 0, level: 1, collected_at: 0 },
+  { id: 26, item_id: 729, x: 40, y: 31, orientation: 0, level: 1, collected_at: 0 },
+  { id: 27, item_id: 791, x: 44, y: 31, orientation: 0, level: 1, collected_at: 0 },
+  { id: 28, item_id: 735, x: 48, y: 42, orientation: 0, level: 1, collected_at: 0 },
+  { id: 29, item_id: 730, x: 31, y: 48, orientation: 0, level: 1, collected_at: 0 },
+  { id: 30, item_id: 737, x: 33, y: 48, orientation: 0, level: 1, collected_at: 0 },
 ];
 
 export const STARTER_DRAGONS: PlayerDragon[] = [
   { id: 1, item_id: 1011, level: 4, xp: 120, in_habitat: 5 },
   { id: 2, item_id: 1020, level: 4, xp: 120, in_habitat: 6 },
-  { id: 3, item_id: 1033, level: 3, xp: 60, in_habitat: 7 },
-  { id: 4, item_id: 1031, level: 3, xp: 60, in_habitat: 8 },
+  { id: 3, item_id: 1033, level: 4, xp: 120, in_habitat: 7 },
+  { id: 4, item_id: 1031, level: 4, xp: 120, in_habitat: 8 },
 ];
 
 export function createInitialPlayerState(pid = '100000000000001'): PlayerState {
@@ -252,9 +233,9 @@ export function createInitialPlayerState(pid = '100000000000001'): PlayerState {
     cash: 150,
     food: 5000,
     pvpLevel: 1,
-    // Central/main 3x3 10x10-tile blocks unlocked (tx 30..59 x ty 30..59).
-    // Adjacent locked plots (4, 8, 12, 13, 14, 15, 16) display FOR SALE signs.
-    expansions: [1, 2, 3, 5, 6, 7, 9, 10, 11],
+    // Owned 2x2 safe zone (tx 30..49 x ty 30..49) inside 3x3 Starter Island;
+    // locked blocks [3, 6, 7, 8, 9] show FOR SALE signs along the grass edge.
+    expansions: [1, 2, 4, 5],
     items: STARTER_ITEMS.map((item) => ({
       ...item,
       collected_at: now - 300,
@@ -262,17 +243,88 @@ export function createInitialPlayerState(pid = '100000000000001'): PlayerState {
       attrs: item.attrs ? { ...item.attrs } : undefined,
     })),
     dragons: STARTER_DRAGONS.map((d) => ({ ...d })),
+    work: {},
     completedGoals: [],
     gifts: [],
     updatedAt: now,
   };
 }
 
-export function applyPacketCommands(
+const DRAGON_PRIMARY_ELEMENTS: Record<number, string[]> = {
+  1000: ['p'],
+  1003: ['p', 'el'],
+  1010: ['e', 'el'],
+  1011: ['e'],
+  1012: ['e', 'f'],
+  1013: ['e', 'm'],
+  1014: ['f', 'w'],
+  1015: ['el', 'f'],
+  1016: ['e', 'w'],
+  1017: ['w', 'p'],
+  1020: ['f'],
+  1021: ['el', 'd'],
+  1023: ['f', 'i'],
+  1024: ['f', 'm'],
+  1025: ['w', 'i'],
+  1026: ['i'],
+  1029: ['el', 'i'],
+  1031: ['el'],
+  1032: ['el', 'm'],
+  1033: ['w'],
+  1039: ['m'],
+  1040: ['d'],
+  1045: ['e', 'f'],
+  1046: ['w', 'f'],
+  1049: ['f', 'i'],
+  1059: ['w', 'el'],
+};
+
+const BREEDING_PAIR_OUTCOMES: Record<string, number> = {
+  'e+f': 1012, // Flaming Rock
+  'f+w': 1014, // Cloud
+  'el+f': 1015, // Laser
+  'e+w': 1016, // Mud
+  'e+el': 1010, // Star
+  'el+w': 1059, // Storm
+  'e+m': 1013, // Armadillo
+  'f+i': 1023, // Cool Fire
+  'f+m': 1024, // Medieval
+  'd+el': 1021, // Neon
+  'el+i': 1029, // Fluorescent
+  'el+m': 1032, // Battery
+  'p+w': 1017, // Nenufar
+  'el+p': 1003, // Gummy
+  'i+w': 1025, // Penguin
+  'e+e': 1011,
+  'f+f': 1020,
+  'w+w': 1033,
+  'el+el': 1031,
+};
+
+export function resolveBreedingOffspring(parent1ItemId: number, parent2ItemId: number): number {
+  const e1 = DRAGON_PRIMARY_ELEMENTS[parent1ItemId] ?? ['e'];
+  const e2 = DRAGON_PRIMARY_ELEMENTS[parent2ItemId] ?? ['f'];
+  for (const a of e1) {
+    for (const b of e2) {
+      if (a === b) continue;
+      const key = [a, b].sort().join('+');
+      if (BREEDING_PAIR_OUTCOMES[key]) {
+        return BREEDING_PAIR_OUTCOMES[key];
+      }
+    }
+  }
+  const sameKey = `${e1[0]}+${e1[0]}`;
+  if (e1[0] === e2[0] && BREEDING_PAIR_OUTCOMES[sameKey]) {
+    return BREEDING_PAIR_OUTCOMES[sameKey];
+  }
+  return 1012;
+}
+
+export function applyPacketCommandsWithResults(
   state: PlayerState,
   commands: PacketCommand[],
   nowSec = Math.floor(Date.now() / 1000),
-): PlayerState {
+): { state: PlayerState; responses: PacketCommandResponse[] } {
   const next: PlayerState = {
     ...state,
     expansions: [...state.expansions],
@@ -282,10 +334,12 @@ export function applyPacketCommands(
       attrs: item.attrs ? { ...item.attrs } : undefined,
     })),
     dragons: state.dragons ? state.dragons.map((d) => ({ ...d })) : STARTER_DRAGONS.map((d) => ({ ...d })),
+    work: state.work ? { ...state.work } : {},
     completedGoals: state.completedGoals ? [...state.completedGoals] : [],
     gifts: [...state.gifts],
     updatedAt: nowSec,
   };
+  const responses: PacketCommandResponse[] = [];
 
   const UPGRADE_MAP: Record<number, number> = {
     1: 55, // Hatchery 1 -> 2
@@ -305,10 +359,12 @@ export function applyPacketCommands(
     return next.dragons;
   };
 
-  for (const entry of commands) {
+  for (const [cmdIndex, entry] of commands.entries()) {
     const cmd = (entry.cmd ?? entry.command ?? '').toLowerCase();
+    const cmdNumber = Number.isFinite(Number(entry.number)) ? Number(entry.number) : cmdIndex + 1;
     const args = Array.isArray(entry.args) ? entry.args : [];
     if (!cmd) continue;
+    let cmdResult: unknown = 'ok';
 
     if (cmd === 'activate' || cmd === 'start_farm' || cmd === 'grow_food' || cmd === 'plant' || cmd === 'farm_grow') {
       const targetId = Number(entry.id ?? args[0]);
@@ -547,7 +603,60 @@ export function applyPacketCommands(
       next.items = next.items.filter((item) => item.id !== targetId);
       next.xp += 25;
       next.gold += 50;
-    } else if (cmd === 'dragon_obstacles_speed_up_clear' || cmd === 'speed_hatch' || cmd === 'speed_breeding' || cmd.includes('speed_up') || cmd === 'finish') {
+    } else if (cmd === 'breed_dragon') {
+      // SWF sends args: [caveIsoId, dragon1InstId, dragon2InstId, boostBool]
+      const caveIsoId = Number(args[0] ?? entry.id ?? 2);
+      const d1Id = Number(args[1] ?? 0);
+      const d2Id = Number(args[2] ?? 0);
+      const dragons = ensureDragonList();
+      const d1 = dragons.find((d) => d.id === d1Id);
+      const d2 = dragons.find((d) => d.id === d2Id);
+      const offspringItemId = resolveBreedingOffspring(d1?.item_id ?? 1011, d2?.item_id ?? 1020);
+      if (!next.work) next.work = {};
+      next.work[String(caveIsoId)] = [d1Id, d2Id, nowSec, 0, offspringItemId];
+      cmdResult = offspringItemId;
+      next.xp += 15;
+    } else if (cmd === 'finish_breeding2') {
+      // SWF sends args: [caveIsoId, dragonInstId, hatcheryIsoId, slot]
+      const caveIsoId = Number(args[0] ?? 2);
+      const rawInstId = Number(args[1] ?? 0);
+      const hatcheryIsoId = Number(args[2] ?? 0);
+      const workEntry = next.work?.[String(caveIsoId)];
+      const offspringItemId = Number(Array.isArray(workEntry) ? workEntry[4] ?? 1012 : 1012) || 1012;
+      if (next.work) {
+        delete next.work[String(caveIsoId)];
+      }
+      const dragons = ensureDragonList();
+      const nextDragonId = Number.isFinite(rawInstId) && rawInstId > 0
+        ? rawInstId
+        : dragons.reduce((max, d) => Math.max(max, d.id), 0) + 1;
+      if (!dragons.some((d) => d.id === nextDragonId)) {
+        dragons.push({ id: nextDragonId, item_id: offspringItemId, level: 1, xp: 0, in_habitat: 0 });
+      }
+      const hatchery = (hatcheryIsoId > 0 ? next.items.find((i) => i.id === hatcheryIsoId) : undefined)
+        ?? next.items.find((i) => i.item_id === 1 || i.item_id === 55 || i.item_id === 56 || i.item_id === 57 || i.item_id === 288);
+      if (hatchery) {
+        const units = Array.isArray(hatchery.units) ? [...hatchery.units] : [];
+        units.push(offspringItemId);
+        hatchery.units = units;
+        hatchery.collected_at = nowSec;
+      }
+      next.xp += 30;
+    } else if (cmd === 'finish_breeding_store_egg') {
+      const caveIsoId = Number(args[0] ?? 2);
+      if (next.work) {
+        delete next.work[String(caveIsoId)];
+      }
+      next.xp += 30;
+    } else if (cmd === 'speed_breeding') {
+      const caveIsoId = Number(entry.id ?? args[0] ?? 2);
+      if (next.work && Array.isArray(next.work[String(caveIsoId)])) {
+        const cur = [...next.work[String(caveIsoId)]];
+        cur[2] = nowSec - 86400;
+        next.work[String(caveIsoId)] = cur;
+      }
+      if (next.cash > 0) next.cash -= 1;
+    } else if (cmd === 'dragon_obstacles_speed_up_clear' || cmd === 'speed_hatch' || cmd.includes('speed_up') || cmd === 'finish') {
       const targetId = Number(entry.id ?? args[0]);
       const target = next.items.find((item) => item.id === targetId);
       if (target) {
@@ -575,9 +684,18 @@ export function applyPacketCommands(
       next.items = next.items.filter((item) => item.id !== targetId);
       next.gold += 100;
     }
+    responses.push({ number: cmdNumber, cmd, result: cmdResult });
   }
 
-  return next;
+  return { state: next, responses };
+}
+
+export function applyPacketCommands(
+  state: PlayerState,
+  commands: PacketCommand[],
+  nowSec = Math.floor(Date.now() / 1000),
+): PlayerState {
+  return applyPacketCommandsWithResults(state, commands, nowSec).state;
 }
 
 export function buildGameConfigPayload(version: string): Record<string, unknown> {
@@ -607,8 +725,36 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
       COLLECT_CHECK_MIN_LEVEL: { value: 1 },
       PVP_REWARD: { value: {} },
       FONT_EQUIVALENCE: { value: {} },
-      FIGHT_CATEGORY_DRAGONS: { value: {} },
-      FIGHT_CATEGORY_DRAGONS_BALANCE: { value: {} },
+      FIGHT_CATEGORY_DRAGONS: {
+        value: {
+          '1': { attack: 100, life: 500, speed: 100 },
+          '2': { attack: 120, life: 600, speed: 105 },
+          '3': { attack: 140, life: 700, speed: 110 },
+          '4': { attack: 160, life: 800, speed: 115 },
+          '5': { attack: 185, life: 950, speed: 120 },
+          '6': { attack: 210, life: 1100, speed: 125 },
+          '7': { attack: 235, life: 1250, speed: 130 },
+          '8': { attack: 260, life: 1400, speed: 135 },
+          '9': { attack: 290, life: 1600, speed: 140 },
+          '10': { attack: 320, life: 1800, speed: 145 },
+          '11': { attack: 360, life: 2000, speed: 150 },
+        },
+      },
+      FIGHT_CATEGORY_DRAGONS_BALANCE: {
+        value: {
+          '1': { attack: 100, life: 500, speed: 100 },
+          '2': { attack: 120, life: 600, speed: 105 },
+          '3': { attack: 140, life: 700, speed: 110 },
+          '4': { attack: 160, life: 800, speed: 115 },
+          '5': { attack: 185, life: 950, speed: 120 },
+          '6': { attack: 210, life: 1100, speed: 125 },
+          '7': { attack: 235, life: 1250, speed: 130 },
+          '8': { attack: 260, life: 1400, speed: 135 },
+          '9': { attack: 290, life: 1600, speed: 140 },
+          '10': { attack: 320, life: 1800, speed: 145 },
+          '11': { attack: 360, life: 2000, speed: 150 },
+        },
+      },
       FIGHT_DRAGON_RANKS: { value: [] },
       KOMPU_BOX_CHANGE_PRICE: { value: 5 },
       KOMPU_BOX_OPEN_PRICE: { value: 5 },
@@ -2289,6 +2435,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         cash: 0,
         gid: 0,
         min_level: 1,
+        upgrade_levels: [4, 7],
         img_name: '1011_dragon_earth_a',
         properties: {},
       },
@@ -2348,6 +2495,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         cash: 0,
         gid: 0,
         min_level: 1,
+        upgrade_levels: [4, 7],
         img_name: '1020_dragon_fire_a',
         properties: {},
       },
@@ -2407,6 +2555,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         cash: 0,
         gid: 0,
         min_level: 1,
+        upgrade_levels: [4, 7],
         img_name: '1033_dragon_water_a',
         properties: {},
       },
@@ -2466,13 +2615,96 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         cash: 0,
         gid: 0,
         min_level: 3,
+        upgrade_levels: [4, 7],
         img_name: '1031_dragon_electric_b',
         properties: {},
       },
+      ...[
+        { id: 1000, name: 'Nature Dragon', attrs: ['p'], img: '1000_dragon_plant_b', cost: 2500, time: 180, income: 40, minLv: 4 },
+        { id: 1003, name: 'Gummy Dragon', attrs: ['p', 'el'], img: '1003_dragon_gummy_b', cost: 15000, time: 300, income: 75, minLv: 5 },
+        { id: 1010, name: 'Star Dragon', attrs: ['e', 'el'], img: '1010_dragon_star_b', cost: 10000, time: 180, income: 60, minLv: 4 },
+        { id: 1012, name: 'Flaming Rock Dragon', attrs: ['e', 'f'], img: '1012_dragon_flaming_rock_a', cost: 2000, time: 60, income: 42, minLv: 1 },
+        { id: 1013, name: 'Armadillo Dragon', attrs: ['e', 'm'], img: '1013_dragon_armadillo', cost: 12000, time: 240, income: 68, minLv: 6 },
+        { id: 1014, name: 'Cloud Dragon', attrs: ['f', 'w'], img: '1014_dragon_cloud_a', cost: 4000, time: 90, income: 48, minLv: 2 },
+        { id: 1015, name: 'Laser Dragon', attrs: ['el', 'f'], img: '1015_dragon_laser_b', cost: 6000, time: 120, income: 54, minLv: 3 },
+        { id: 1016, name: 'Mud Dragon', attrs: ['e', 'w'], img: '1016_dragon_mud_a', cost: 3500, time: 90, income: 46, minLv: 2 },
+        { id: 1017, name: 'Nenufar Dragon', attrs: ['w', 'p'], img: '1017_dragon_nenufar_a', cost: 8000, time: 180, income: 58, minLv: 4 },
+        { id: 1021, name: 'Neon Dragon', attrs: ['el', 'd'], img: '1021_dragon_neon_b', cost: 14000, time: 240, income: 72, minLv: 6 },
+        { id: 1023, name: 'Cool Fire Dragon', attrs: ['f', 'i'], img: '1023_dragon_cool_fire_a', cost: 18000, time: 300, income: 82, minLv: 6 },
+        { id: 1024, name: 'Medieval Dragon', attrs: ['f', 'm'], img: '1024_dragon_medieval_b', cost: 16000, time: 240, income: 76, minLv: 6 },
+        { id: 1025, name: 'Penguin Dragon', attrs: ['w', 'i'], img: '1025_dragon_penguin_a', cost: 11000, time: 200, income: 64, minLv: 5 },
+        { id: 1026, name: 'Ice Dragon', attrs: ['i'], img: '1026_dragon_ice_b', cost: 5000, time: 150, income: 50, minLv: 5 },
+        { id: 1029, name: 'Fluorescent Dragon', attrs: ['el', 'i'], img: '1029_dragon_fluorescent_b', cost: 13000, time: 240, income: 66, minLv: 5 },
+        { id: 1032, name: 'Battery Dragon', attrs: ['el', 'm'], img: '1032_dragon_battery_b', cost: 15000, time: 240, income: 74, minLv: 6 },
+        { id: 1039, name: 'Metal Dragon', attrs: ['m'], img: '1039_dragon_metal_b', cost: 8000, time: 180, income: 62, minLv: 6 },
+        { id: 1040, name: 'Dark Dragon', attrs: ['d'], img: '1040_dragon_dark_b', cost: 12000, time: 200, income: 70, minLv: 7 },
+        { id: 1046, name: 'Blizzard Dragon', attrs: ['f', 'w'], img: '1046_dragon_blizzard_b', cost: 5000, time: 120, income: 52, minLv: 3 },
+        { id: 1049, name: 'Soccer Dragon', attrs: ['f', 'i'], img: '1049_dragon_soccer_a', cost: 20000, time: 300, income: 88, minLv: 6 },
+        { id: 1059, name: 'Storm Dragon', attrs: ['w', 'el'], img: '1059_dragon_storm_a', cost: 9000, time: 150, income: 60, minLv: 4 },
+      ].map((d, idx) => ({
+        id: d.id,
+        name: d.name,
+        description: `${d.name} bred from compatible elemental parents.`,
+        type: 'u',
+        category_id: 7,
+        subcategory_id: 1,
+        category: 1,
+        group_type: 'DRAGON',
+        dragon_rarity: d.attrs.length > 1 ? 'R' : 'C',
+        attributes: d.attrs,
+        elements: d.attrs,
+        element_type: d.attrs[0],
+        lvl: 1,
+        difficulty: 1,
+        seeds_to_summon: 100,
+        hatching_time: d.time,
+        breeding_time: d.time,
+        starting_coins: 150,
+        coins_added: 20,
+        breedable: 1,
+        can_breed: 1,
+        deity_breeding: 0,
+        flying_level: 0,
+        swim: d.attrs.includes('w') ? 1 : 0,
+        attacks: [1, 2, 3, 4],
+        trainable_attacks: [1, 2, 3, 4],
+        unitChainPointer: null,
+        in_store: 1,
+        new_item: 0,
+        width: 1,
+        height: 1,
+        cost: d.cost,
+        cost_type: 'gold',
+        costs: { g: d.cost },
+        sell_price: { g: Math.floor(d.cost / 2) },
+        costs_array: [],
+        sell_price_array: [],
+        multiple_costs: [],
+        multiple_sell_prices: [],
+        multiple_xp: [],
+        multiple_build_time: [],
+        income: d.income,
+        collect: d.income,
+        collect_type: 'g',
+        collect_xp: 0,
+        activation: 0,
+        build_time: d.time,
+        xp: 40,
+        upgrades_to: 0,
+        velocity: 2,
+        display_order: 10 + idx,
+        building_limit_same_id: 99,
+        cash: 0,
+        gid: 0,
+        min_level: d.minLv,
+        upgrade_levels: [4, 7],
+        img_name: d.img,
+        properties: {},
+      })),
     ],
     expansions_config: {
       parameters: [],
-      // All 8 official Dragon City islands with authentic Stage3D canvas coordinates
+      // All 8 official Dragon City islands with aligned Stage3D canvas coordinates
       islands: [
         {
           id: 1,
@@ -2481,7 +2713,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
           tid_name: 'tid_island_1',
           name_mobile: 'Starter Island',
           name_canvas: 'Starter Island',
-          position_canvas: [16, -25],
+          position_canvas: [22, -18],
           price_canvas: null,
           popup_background: '',
           popup_description: '',
@@ -2491,7 +2723,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         {
           id: 2,
           cost: 25000,
-          initial_expansion_id: 17,
+          initial_expansion_id: 10,
           tid_name: 'tid_island_2',
           name_mobile: 'Lava Island',
           name_canvas: 'Lava Island',
@@ -2747,7 +2979,85 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
       matches: [],
       difficulties: [],
     },
-    spritesheet_versioning: { dragons: [] },
+    spritesheet_versioning: {
+      dragons: [
+        { name: '1000_dragon_plant_b_1', linkage: '1000_dragon_plant_b_1', breathe: 32, walk: 44, special1: 295 },
+        { name: '1000_dragon_plant_b_2', linkage: '1000_dragon_plant_b_2', breathe: 251, walk: 36, special1: 475 },
+        { name: '1000_dragon_plant_b_3', linkage: '1000_dragon_plant_b_3', breathe: 348, walk: 32 },
+        { name: '1003_dragon_gummy_b_1', linkage: '1003_dragon_gummy_b_1', breathe: 41, fly: 48, special1: 367 },
+        { name: '1003_dragon_gummy_b_2', linkage: '1003_dragon_gummy_b_2', breathe: 48, fly: 48 },
+        { name: '1003_dragon_gummy_b_3', linkage: '1003_dragon_gummy_b_3', breathe: 50, fly: 48 },
+        { name: '1010_dragon_star_b_1', linkage: '1010_dragon_star_b_1', breathe: 42, fly: 63, special1: 400 },
+        { name: '1010_dragon_star_b_2', linkage: '1010_dragon_star_b_2', breathe: 315, fly: 64, special1: 444 },
+        { name: '1010_dragon_star_b_3', linkage: '1010_dragon_star_b_3', breathe: 315, fly: 64 },
+        { name: '1011_dragon_earth_a_1', linkage: '1011_dragon_earth_a_1', breathe: 54, walk: 25, special1: 269, special2: 151 },
+        { name: '1011_dragon_earth_a_2', linkage: '1011_dragon_earth_a_2', breathe: 40, walk: 33, special1: 149, special2: 242 },
+        { name: '1011_dragon_earth_a_3', linkage: '1011_dragon_earth_a_3', breathe: 65, walk: 42 },
+        { name: '1012_dragon_flaming_rock_a_1', linkage: '1012_dragon_flaming_rock_a_1', breathe: 54, walk: 25, special1: 163, special2: 38 },
+        { name: '1012_dragon_flaming_rock_a_2', linkage: '1012_dragon_flaming_rock_a_2', breathe: 42, walk: 33, special1: 149, special2: 61 },
+        { name: '1012_dragon_flaming_rock_a_3', linkage: '1012_dragon_flaming_rock_a_3', breathe: 33, walk: 42, special1: 332 },
+        { name: '1013_dragon_armadillo_1', linkage: '1013_dragon_armadillo_1', breathe: 46, walk: 34, special1: 180, special2: 401 },
+        { name: '1013_dragon_armadillo_2', linkage: '1013_dragon_armadillo_2', breathe: 210, walk: 36, special1: 227, special2: 454 },
+        { name: '1013_dragon_armadillo_3', linkage: '1013_dragon_armadillo_3', breathe: 54, walk: 46, special1: 265 },
+        { name: '1014_dragon_cloud_a_1', linkage: '1014_dragon_cloud_a_1', breathe: 43, fly: 51, special1: 344 },
+        { name: '1014_dragon_cloud_a_2', linkage: '1014_dragon_cloud_a_2', breathe: 300, fly: 60 },
+        { name: '1014_dragon_cloud_a_3', linkage: '1014_dragon_cloud_a_3', breathe: 230, fly: 60 },
+        { name: '1015_dragon_laser_b_1', linkage: '1015_dragon_laser_b_1', breathe: 38, walk: 24, special1: 261, special2: 328 },
+        { name: '1015_dragon_laser_b_2', linkage: '1015_dragon_laser_b_2', breathe: 46, fly: 15, special1: 208 },
+        { name: '1015_dragon_laser_b_3', linkage: '1015_dragon_laser_b_3', breathe: 41, fly: 28, special1: 271 },
+        { name: '1016_dragon_mud_a_1', linkage: '1016_dragon_mud_a_1', breathe: 68, fly: 56, special1: 303 },
+        { name: '1016_dragon_mud_a_2', linkage: '1016_dragon_mud_a_2', breathe: 184, fly: 36, special1: 316 },
+        { name: '1016_dragon_mud_a_3', linkage: '1016_dragon_mud_a_3', breathe: 204, fly: 37, special1: 324 },
+        { name: '1017_dragon_nenufar_a_1', linkage: '1017_dragon_nenufar_a_1', breathe: 121, walk: 44 },
+        { name: '1017_dragon_nenufar_a_2', linkage: '1017_dragon_nenufar_a_2', breathe: 218, walk: 37 },
+        { name: '1017_dragon_nenufar_a_3', linkage: '1017_dragon_nenufar_a_3', breathe: 92, walk: 47 },
+        { name: '1020_dragon_fire_a_1', linkage: '1020_dragon_fire_a_1', breathe: 38, walk: 33, special1: 67, special2: 47 },
+        { name: '1020_dragon_fire_a_2', linkage: '1020_dragon_fire_a_2', breathe: 39, fly: 28, special1: 71 },
+        { name: '1020_dragon_fire_a_3', linkage: '1020_dragon_fire_a_3', breathe: 40, fly: 28, special1: 90 },
+        { name: '1021_dragon_neon_b_1', linkage: '1021_dragon_neon_b_1', breathe: 49, walk: 24, special1: 261, special2: 325 },
+        { name: '1021_dragon_neon_b_2', linkage: '1021_dragon_neon_b_2', breathe: 148, fly: 25, special1: 219 },
+        { name: '1021_dragon_neon_b_3', linkage: '1021_dragon_neon_b_3', breathe: 207, fly: 22 },
+        { name: '1023_dragon_cool_fire_a_1', linkage: '1023_dragon_cool_fire_a_1', breathe: 29, walk: 33, special1: 162, special2: 47 },
+        { name: '1023_dragon_cool_fire_a_2', linkage: '1023_dragon_cool_fire_a_2', breathe: 39, fly: 28, special1: 116 },
+        { name: '1023_dragon_cool_fire_a_3', linkage: '1023_dragon_cool_fire_a_3', breathe: 40, fly: 28, special1: 99 },
+        { name: '1024_dragon_medieval_b_1', linkage: '1024_dragon_medieval_b_1', breathe: 46, walk: 33, special1: 67, special2: 387 },
+        { name: '1024_dragon_medieval_b_2', linkage: '1024_dragon_medieval_b_2', breathe: 47, fly: 28, special1: 363 },
+        { name: '1024_dragon_medieval_b_3', linkage: '1024_dragon_medieval_b_3', breathe: 51, fly: 28, special1: 126 },
+        { name: '1025_dragon_penguin_a_1', linkage: '1025_dragon_penguin_a_1', breathe: 40, fly: 48, special1: 114 },
+        { name: '1025_dragon_penguin_a_2', linkage: '1025_dragon_penguin_a_2', breathe: 49, fly: 47, special1: 120 },
+        { name: '1025_dragon_penguin_a_3', linkage: '1025_dragon_penguin_a_3', breathe: 150, fly: 56, special1: 244 },
+        { name: '1026_dragon_ice_b_1', linkage: '1026_dragon_ice_b_1', breathe: 39, walk: 28, special1: 219 },
+        { name: '1026_dragon_ice_b_2', linkage: '1026_dragon_ice_b_2', breathe: 40, fly: 40, special1: 262 },
+        { name: '1026_dragon_ice_b_3', linkage: '1026_dragon_ice_b_3', breathe: 43, fly: 25 },
+        { name: '1029_dragon_fluorescent_b_1', linkage: '1029_dragon_fluorescent_b_1', breathe: 49, walk: 24, special1: 261, special2: 298 },
+        { name: '1029_dragon_fluorescent_b_2', linkage: '1029_dragon_fluorescent_b_2', breathe: 250, fly: 15, special1: 219 },
+        { name: '1029_dragon_fluorescent_b_3', linkage: '1029_dragon_fluorescent_b_3', breathe: 207, fly: 28 },
+        { name: '1031_dragon_electric_b_1', linkage: '1031_dragon_electric_b_1', breathe: 49, walk: 24, special1: 261, special2: 298 },
+        { name: '1031_dragon_electric_b_2', linkage: '1031_dragon_electric_b_2', breathe: 250, fly: 15, special1: 219 },
+        { name: '1031_dragon_electric_b_3', linkage: '1031_dragon_electric_b_3', breathe: 207, fly: 20 },
+        { name: '1032_dragon_battery_b_1', linkage: '1032_dragon_battery_b_1', breathe: 41, walk: 33, special1: 599 },
+        { name: '1032_dragon_battery_b_2', linkage: '1032_dragon_battery_b_2', breathe: 41, fly: 29 },
+        { name: '1032_dragon_battery_b_3', linkage: '1032_dragon_battery_b_3', breathe: 33, fly: 29 },
+        { name: '1033_dragon_water_a_1', linkage: '1033_dragon_water_a_1', breathe: 63, walk: 77, special1: 323, special2: 413 },
+        { name: '1033_dragon_water_a_2', linkage: '1033_dragon_water_a_2', breathe: 200, walk: 45, special1: 351, special2: 412 },
+        { name: '1033_dragon_water_a_3', linkage: '1033_dragon_water_a_3', breathe: 265, walk: 60, special1: 235, special2: 335 },
+        { name: '1039_dragon_metal_b_1', linkage: '1039_dragon_metal_b_1', breathe: 40, walk: 28, special1: 189 },
+        { name: '1039_dragon_metal_b_2', linkage: '1039_dragon_metal_b_2', breathe: 40, fly: 28, special1: 122 },
+        { name: '1039_dragon_metal_b_3', linkage: '1039_dragon_metal_b_3', breathe: 40, fly: 28, special1: 93 },
+        { name: '1040_dragon_dark_b_1', linkage: '1040_dragon_dark_b_1', breathe: 80, fly: 17, special1: 346 },
+        { name: '1040_dragon_dark_b_2', linkage: '1040_dragon_dark_b_2', breathe: 195, fly: 29, special1: 460 },
+        { name: '1040_dragon_dark_b_3', linkage: '1040_dragon_dark_b_3', breathe: 252, fly: 36 },
+        { name: '1046_dragon_blizzard_b_1', linkage: '1046_dragon_blizzard_b_1', breathe: 41, fly: 31, special1: 253 },
+        { name: '1046_dragon_blizzard_b_2', linkage: '1046_dragon_blizzard_b_2', breathe: 40, fly: 15, special1: 246 },
+        { name: '1046_dragon_blizzard_b_3', linkage: '1046_dragon_blizzard_b_3', breathe: 41, fly: 28 },
+        { name: '1049_dragon_soccer_a_1', linkage: '1049_dragon_soccer_a_1', breathe: 66, fly: 32, special1: 346 },
+        { name: '1049_dragon_soccer_a_2', linkage: '1049_dragon_soccer_a_2', breathe: 40, fly: 28, special1: 202 },
+        { name: '1049_dragon_soccer_a_3', linkage: '1049_dragon_soccer_a_3', breathe: 50, fly: 28 },
+        { name: '1059_dragon_storm_a_1', linkage: '1059_dragon_storm_a_1', breathe: 103, fly: 51 },
+        { name: '1059_dragon_storm_a_2', linkage: '1059_dragon_storm_a_2', breathe: 75, fly: 60 },
+        { name: '1059_dragon_storm_a_3', linkage: '1059_dragon_storm_a_3', breathe: 105, fly: 60 },
+      ],
+    },
     steam_shop: {
       config: [{ value: { canvas: [0] } }, { value: 99 }],
       shops: ['building', 'decoration', 'habitat', 'dragon'].map((shop, idx) => ({
@@ -2871,7 +3181,10 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
       parameters: [],
       levelup_offers: [],
     },
-    dragon_skins: { parameters: [], dragon_skins: [] },
+    dragon_skins: {
+      parameters: [{ name: 'USE_EVOLUTIONS_AS_SKINS', value: 1 }],
+      dragon_skins: [],
+    },
     combat_leagues: { parameters: [], leagues: [] },
     dragon_card_packs: {
       packs: [],
@@ -2886,7 +3199,13 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
     speed_up: [],
     news: { canvas: [] },
     dragon_collections: {},
-    dragon_book: { collection_numbers: [] },
+    dragon_book: {
+      collection_numbers: [
+        1000, 1003, 1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017,
+        1020, 1021, 1023, 1024, 1025, 1026, 1029, 1031, 1032, 1033,
+        1039, 1040, 1046, 1049, 1059,
+      ].map((dragon_id, idx) => ({ dragon_id, number: idx + 1 })),
+    },
     images: {},
     burrow: { burrow: [] },
     welcome_back_calendar: { days: [], parameters: [] },
@@ -3164,6 +3483,33 @@ export function buildPlayerInfoPayload(state: PlayerState): Record<string, unkno
   const hatcheryBuilding = state.items.find((i) => i.item_id === 1 || i.item_id === 55 || i.item_id === 56 || i.item_id === 57 || i.item_id === 288);
   const hatcheryUid = hatcheryBuilding?.id ?? 1;
   let hatcherySlotIdx = 0;
+  const DRAGON_NICKNAMES: Record<number, string> = {
+    1000: 'Leaf',
+    1003: 'Gummy',
+    1010: 'Star',
+    1011: 'Rocky',
+    1012: 'Flaming Rock',
+    1013: 'Armadillo',
+    1014: 'Cloud',
+    1015: 'Laser',
+    1016: 'Mud',
+    1017: 'Nenufar',
+    1020: 'Blaze',
+    1021: 'Neon',
+    1023: 'Cool Fire',
+    1024: 'Medieval',
+    1025: 'Penguin',
+    1026: 'Ice',
+    1029: 'Fluorescent',
+    1031: 'Sparky',
+    1032: 'Battery',
+    1033: 'Splash',
+    1039: 'Metal',
+    1040: 'Dark',
+    1046: 'Blizzard',
+    1049: 'Soccer',
+    1059: 'Storm',
+  };
   const dragonsList = (state.dragons ?? STARTER_DRAGONS).map((d) => {
     const habId = d.in_habitat ?? 0;
     const isEgg = habId === 0;
@@ -3178,7 +3524,7 @@ export function buildPlayerInfoPayload(state: PlayerState): Record<string, unkno
       in_habitat: habId,
       hatcheryUid: isEgg ? hatcheryUid : 0,
       hatcherySlot: slot,
-      name: d.item_id === 1011 ? 'Rocky' : d.item_id === 1020 ? 'Blaze' : d.item_id === 1033 ? 'Splash' : 'Sparky',
+      name: DRAGON_NICKNAMES[d.item_id] ?? 'Dragon',
       skin: 0,
     };
   });
@@ -3342,6 +3688,9 @@ export function buildPlayerInfoPayload(state: PlayerState): Record<string, unkno
       store: [],
       resourceAlliesMarket: [],
       islandNumber: 1,
+      dragons: dragonsList,
+      eggs: [],
+      work: state.work ?? {},
       ownedDragons: dragonsList,
       nextUid: 1000,
     },

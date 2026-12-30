@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+  <TextureAtlas imagePath="1029_dragon_fluorescent_b_1_ss0.png">
+    <SubTexture frameHeight="74" frameWidth="66" frameX="0" frameY="0" height="74" name="still0001" pivotX="38.019430542" pivotY="74.3188568115" width="64" x="2" y="2"/>
+  </TextureAtlas>

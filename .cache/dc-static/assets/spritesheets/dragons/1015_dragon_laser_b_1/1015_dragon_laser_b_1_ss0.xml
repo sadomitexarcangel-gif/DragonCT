@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+  <TextureAtlas imagePath="1015_dragon_laser_b_1_ss0.png">
+    <SubTexture frameHeight="75" frameWidth="60" frameX="0" frameY="-6" height="69" name="still0001" pivotX="33.9794921875" pivotY="75.6388366699" width="58" x="2" y="2"/>
+  </TextureAtlas>

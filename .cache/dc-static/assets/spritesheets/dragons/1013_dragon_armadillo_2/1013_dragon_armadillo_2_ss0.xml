@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+  <TextureAtlas imagePath="1013_dragon_armadillo_2_ss0.png">
+    <SubTexture frameHeight="89" frameWidth="98" frameX="0" frameY="0" height="89" name="still0001" pivotX="56.6231197357" pivotY="87.0102458954" width="98" x="2" y="2"/>
+  </TextureAtlas>

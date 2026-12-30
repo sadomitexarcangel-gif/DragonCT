@@ -259,8 +259,8 @@ function buildWidescreenHudPatch(origCode: Buffer): Buffer {
   extra.op(0xd0, 0x66).u30(MN_TOP_BAR).op(0x2f).u30(DBL_1_25).op(0x61).u30(MN_SCALE_X);
   // this. 3.scaleY = 1.25;
   extra.op(0xd0, 0x66).u30(MN_TOP_BAR).op(0x2f).u30(DBL_1_25).op(0x61).u30(MN_SCALE_Y);
-  // this. 3.x = -10;
-  extra.op(0xd0, 0x66).u30(MN_TOP_BAR).op(0x24, 0xf6, 0x61).u30(MN_X);
+  // this. 3.x = -15; (centers the 1.25x scaled bar horizontally in the 760px HUD frame)
+  extra.op(0xd0, 0x66).u30(MN_TOP_BAR).op(0x24, 0xf1, 0x61).u30(MN_X);
 
   return Buffer.concat([prefix, extra.finish(), origCode.subarray(192)]);
 }

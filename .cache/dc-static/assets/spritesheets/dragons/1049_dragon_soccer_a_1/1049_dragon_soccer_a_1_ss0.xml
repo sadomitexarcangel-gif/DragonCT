@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+  <TextureAtlas imagePath="1049_dragon_soccer_a_1_ss0.png">
+    <SubTexture frameHeight="80" frameWidth="105" frameX="-2" frameY="0" height="80" name="still0001" pivotX="36.1050193787" pivotY="74.4249702454" width="103" x="2" y="2"/>
+  </TextureAtlas>

@@ -9,6 +9,7 @@ import {
   FOOD_COLLECT_XP,
   STARTER_ITEMS,
   applyPacketCommands,
+  applyPacketCommandsWithResults,
   applyTranslationOverrides,
   buildActiveGoals,
   buildFlashVars,
@@ -71,7 +72,7 @@ test('buildFlashVars constructs local servicesBaseURL and staticUrl paths', () =
   assert.equal(vars.skiphash12341, undefined);
 });
 
-test('STARTER_ITEMS layout has zero bounding-box collisions and stays inside owned safe zone [30..59]', () => {
+test('STARTER_ITEMS layout has zero bounding-box collisions and stays inside owned safe zone [30..49]', () => {
   const ITEM_SIZES: Record<number, number> = {
     1: 4, // Hatchery
     19: 4, // Breeding Mountain
@@ -100,23 +101,24 @@ test('STARTER_ITEMS layout has zero bounding-box collisions and stays inside own
 
   assert.equal(STARTER_ITEMS.length, 30);
 
+  const starterBlocks = EXPANSION_BLOCKS.filter((b) => b.islandID === 0);
+  assert.equal(starterBlocks.length, 9);
+
   // Verify Dragon City bottom-right anchor footprint [tx - size + 1 .. tx] x [ty - size + 1 .. ty]
-  // stays inside owned starter 3x3 blocks [30..59] x [30..59] and avoids (gx*10+9, gy*10+9) markers.
+  // stays inside owned starter 2x2 blocks [30..49] x [30..49] and avoids (gx*10+9, gy*10+9) markers.
   for (const item of STARTER_ITEMS) {
     const size = ITEM_SIZES[item.item_id] ?? 2;
     const minX = item.x - size + 1;
     const maxX = item.x;
     const minY = item.y - size + 1;
     const maxY = item.y;
-    assert.ok(minX >= 30 && maxX <= 59, `Item ${item.id} X [${minX}..${maxX}] outside owned safe zone [30..59]`);
-    assert.ok(minY >= 30 && maxY <= 59, `Item ${item.id} Y [${minY}..${maxY}] outside owned safe zone [30..59]`);
-    for (const exp of EXPANSION_BLOCKS) {
-      if (exp.islandID === 0) {
-        const mx = exp.x * 10 + 9;
-        const my = exp.y * 10 + 9;
-        const hitsMarker = mx >= minX && mx <= maxX && my >= minY && my <= maxY;
-        assert.equal(hitsMarker, false, `Item ${item.id} overlaps expansion marker (${mx},${my})`);
-      }
+    assert.ok(minX >= 30 && maxX <= 49, `Item ${item.id} X [${minX}..${maxX}] outside owned safe zone [30..49]`);
+    assert.ok(minY >= 30 && maxY <= 49, `Item ${item.id} Y [${minY}..${maxY}] outside owned safe zone [30..49]`);
+    for (const exp of starterBlocks) {
+      const mx = exp.x * 10 + 9;
+      const my = exp.y * 10 + 9;
+      const hitsMarker = mx >= minX && mx <= maxX && my >= minY && my <= maxY;
+      assert.equal(hitsMarker, false, `Item ${item.id} overlaps expansion marker (${mx},${my})`);
     }
   }
 
@@ -176,13 +178,13 @@ test('applyPacketCommands handles upgrade, clean, expand, feed, farm grow/harves
   assert.equal(afterHarvest.xp, afterGrow.xp + FOOD_COLLECT_XP[1]);
   assert.equal(afterHarvest.items.find((i) => i.id === 3)?.attrs?.cp, 0);
 
-  // 5. Expand next locked square plot on Island 1 (plot 4) with gold and plot 8 with cash
-  const afterExpand = applyPacketCommands(afterHarvest, [{ cmd: 'expand_gold', args: [4] }]);
-  assert.ok(afterExpand.expansions.includes(4));
-  assert.equal(afterExpand.gold, afterHarvest.gold - EXPANSION_PRICES[3].coins);
-  const afterExpandCash = applyPacketCommands(afterExpand, [{ cmd: 'expand_cash', args: [8] }]);
-  assert.ok(afterExpandCash.expansions.includes(8));
-  assert.equal(afterExpandCash.cash, afterExpand.cash - EXPANSION_PRICES[7].cash);
+  // 5. Expand next locked square plots on Island 1 (plot 3 with gold, plot 6 with cash)
+  const afterExpand = applyPacketCommands(afterHarvest, [{ cmd: 'expand_gold', args: [3] }]);
+  assert.ok(afterExpand.expansions.includes(3));
+  assert.equal(afterExpand.gold, afterHarvest.gold - EXPANSION_PRICES[2].coins);
+  const afterExpandCash = applyPacketCommands(afterExpand, [{ cmd: 'expand_cash', args: [6] }]);
+  assert.ok(afterExpandCash.expansions.includes(6));
+  assert.equal(afterExpandCash.cash, afterExpand.cash - EXPANSION_PRICES[5].cash);
 
   // 6. Buy egg into Hatchery and hatch into Terra Habitat (id 5)
   const afterBuyEgg = applyPacketCommands(afterExpandCash, [{ cmd: 'buy_egg', args: [99, 1011, 0] }]);
@@ -293,19 +295,98 @@ test('buildGameConfigPayload includes all 8 islands, valid goals, and complete u
   assert.ok(active.length >= 5);
 });
 
+test('applyPacketCommandsWithResults supports full breeding fusion, speedup, hatching, and placement', () => {
+  const initial = createInitialPlayerState('player-1');
+  assert.equal(initial.items.find((i) => i.id === 3)?.attrs?.cp, 0);
+  assert.equal(initial.dragons?.every((d) => d.level >= 4), true);
+
+  // Pair Terra Dragon (id 1, item_id 1011) + Flame Dragon (id 2, item_id 1020) in Breeding Mountain (id 2)
+  const breedRes = applyPacketCommandsWithResults(
+    initial,
+    [{ number: 7, cmd: 'breed_dragon', args: [2, 1, 2, 0] }],
+    2000,
+  );
+  assert.deepEqual(breedRes.responses, [{ number: 7, cmd: 'breed_dragon', result: 1012 }]);
+  assert.deepEqual(breedRes.state.work?.['2'], [1, 2, 2000, 0, 1012]);
+
+  // Speed up breeding, then finish_breeding2 -> Egg goes into Hatchery (id 1)
+  const speedRes = applyPacketCommandsWithResults(
+    breedRes.state,
+    [{ number: 8, cmd: 'speed_breeding', args: [2] }],
+    2100,
+  );
+  assert.equal(speedRes.state.cash, initial.cash - 1);
+  assert.equal((speedRes.state.work?.['2'] as number[])[2], 2100 - 86400);
+
+  const finishRes = applyPacketCommandsWithResults(
+    speedRes.state,
+    [{ number: 9, cmd: 'finish_breeding2', args: [2, 200, 1, 0] }],
+    2200,
+  );
+  assert.equal(finishRes.state.work?.['2'], undefined);
+  assert.ok(finishRes.state.dragons?.some((d) => d.id === 200 && d.item_id === 1012 && d.in_habitat === 0));
+  assert.ok(finishRes.state.items.find((i) => i.id === 1)?.units?.includes(1012));
+
+  // Hatch bred egg into Terra Habitat (id 5) and confirm it appears in buildPlayerInfoPayload
+  const hatchedState = applyPacketCommandsWithResults(
+    finishRes.state,
+    [{ number: 10, cmd: 'hatch_egg', args: [200, 5] }],
+    2300,
+  ).state;
+  const bredDragon = hatchedState.dragons?.find((d) => d.id === 200);
+  assert.equal(bredDragon?.in_habitat, 5);
+
+  const payload = buildPlayerInfoPayload(hatchedState);
+  const mapObj = payload.map as { dragons: Array<Record<string, unknown>>; work: Record<string, unknown> };
+  assert.ok(mapObj.dragons.some((d) => d.id === 200 && d.item_id === 1012 && d.habitatId === 5));
+  assert.deepEqual(mapObj.work, {});
+});
+
+test('buildGameConfigPayload populates dragon spritesheet_versioning, upgrade_levels, and aligned island offset', () => {
+  const config = buildGameConfigPayload('5.1.1');
+  const islands = (config.expansions_config as { islands: Array<{ id: number; position_canvas?: number[]; initial_expansion_id?: number }> }).islands;
+  assert.deepEqual(islands[0].position_canvas, [22, -18]);
+  assert.equal(islands[1].initial_expansion_id, 10);
+
+  const items = config.items as Array<{ id: number; group_type?: string; upgrade_levels?: number[] }>;
+  const dragons = items.filter((i) => i.group_type === 'DRAGON');
+  assert.ok(dragons.length >= 25);
+  assert.ok(dragons.every((d) => Array.isArray(d.upgrade_levels) && d.upgrade_levels.length === 2));
+
+  const sv = config.spritesheet_versioning as { dragons: Array<{ name: string; breathe?: number }> };
+  assert.ok(sv.dragons.length >= 75);
+  const earth1 = sv.dragons.find((d) => d.name === '1011_dragon_earth_a_1');
+  const flaming1 = sv.dragons.find((d) => d.name === '1012_dragon_flaming_rock_a_1');
+  assert.ok(earth1 && (earth1.breathe ?? 0) > 0);
+  assert.ok(sv.dragons.some((d) => d.name === '1011_dragon_earth_a_2'));
+  assert.ok(sv.dragons.some((d) => d.name === '1011_dragon_earth_a_3'));
+  assert.ok(flaming1 && (flaming1.breathe ?? 0) > 0);
+});
+
 test('buildPlayerInfoPayload serializes full tuples, FOR SALE markers, and live dragons', () => {
   const state = createInitialPlayerState();
   const payload = buildPlayerInfoPayload(state);
-  const mapObj = payload.map as { items: Record<string, unknown[]>; ownedDragons: Array<Record<string, unknown>>; nextUid: number };
+  const mapObj = payload.map as {
+    items: Record<string, unknown[]>;
+    ownedDragons: Array<Record<string, unknown>>;
+    dragons: Array<Record<string, unknown>>;
+    eggs: unknown[];
+    work: Record<string, unknown>;
+    nextUid: number;
+  };
 
   assert.ok(mapObj.items['1']);
   assert.ok(Array.isArray(mapObj.items['1']));
   assert.equal(mapObj.items['1'].length, 8); // [item_id, x, y, orientation, collected_at, units, attrs, level]
   assert.equal(mapObj.nextUid, 1000);
   assert.deepEqual(mapObj.items['501'], [54, 39, 39, 0, 0, [], {}, 1]);
-  assert.deepEqual(mapObj.items['516'], [54, 69, 69, 0, 0, [], {}, 1]);
+  assert.deepEqual(mapObj.items['509'], [54, 59, 59, 0, 0, [], {}, 1]);
+  assert.equal(mapObj.items['510'], undefined);
 
   assert.ok(mapObj.ownedDragons.length >= 4);
+  assert.equal(mapObj.dragons.length, mapObj.ownedDragons.length);
+  assert.deepEqual(mapObj.eggs, []);
+  assert.deepEqual(mapObj.work, {});
   assert.equal(mapObj.ownedDragons[0].habitatId, 5);
   assert.equal(mapObj.ownedDragons[1].habitatId, 6);
   assert.equal(mapObj.ownedDragons[2].habitatId, 7);

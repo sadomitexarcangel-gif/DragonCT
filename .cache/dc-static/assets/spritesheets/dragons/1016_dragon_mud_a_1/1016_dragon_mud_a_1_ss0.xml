@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+  <TextureAtlas imagePath="1016_dragon_mud_a_1_ss0.png">
+    <SubTexture frameHeight="61" frameWidth="68" frameX="0" frameY="0" height="61" name="still0001" pivotX="47.5861572266" pivotY="60.6641357422" width="68" x="2" y="2"/>
+  </TextureAtlas>

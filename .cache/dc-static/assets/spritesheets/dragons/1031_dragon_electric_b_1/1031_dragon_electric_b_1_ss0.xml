@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+  <TextureAtlas imagePath="1031_dragon_electric_b_1_ss0.png">
+    <SubTexture frameHeight="56" frameWidth="56" frameX="0" frameY="0" height="56" name="still0001" pivotX="31.6195281982" pivotY="57.7191101074" width="56" x="2" y="2"/>
+  </TextureAtlas>

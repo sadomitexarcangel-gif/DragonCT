@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+  <TextureAtlas imagePath="1024_dragon_medieval_b_1_ss0.png">
+    <SubTexture frameHeight="77" frameWidth="74" frameX="-2" frameY="0" height="77" name="still0001" pivotX="45.9749763489" pivotY="76.5999847412" width="72" x="2" y="2"/>
+  </TextureAtlas>

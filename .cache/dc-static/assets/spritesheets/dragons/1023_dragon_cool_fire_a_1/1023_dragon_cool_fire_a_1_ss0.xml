@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+  <TextureAtlas imagePath="1023_dragon_cool_fire_a_1_ss0.png">
+    <SubTexture frameHeight="77" frameWidth="74" frameX="-8" frameY="0" height="77" name="still0001" pivotX="49.0549629211" pivotY="70.2249885559" width="66" x="2" y="2"/>
+  </TextureAtlas>

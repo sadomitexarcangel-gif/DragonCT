@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+  <TextureAtlas imagePath="1012_dragon_flaming_rock_a_2_ss0.png">
+    <SubTexture frameHeight="87" frameWidth="112" frameX="-4" frameY="0" height="87" name="still0001" pivotX="66.5023200989" pivotY="85.1701400757" width="108" x="2" y="2"/>
+  </TextureAtlas>

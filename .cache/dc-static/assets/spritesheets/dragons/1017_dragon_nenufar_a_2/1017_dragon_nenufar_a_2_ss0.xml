@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+  <TextureAtlas imagePath="1017_dragon_nenufar_a_2_ss0.png">
+    <SubTexture frameHeight="84" frameWidth="153" frameX="0" frameY="0" height="84" name="still0001" pivotX="100.483467865" pivotY="83.8562232971" width="153" x="2" y="2"/>
+  </TextureAtlas>

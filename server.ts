@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  applyPacketCommands,
+  applyPacketCommandsWithResults,
   applyTranslationOverrides,
   buildActiveGoals,
   buildGameConfigPayload,
@@ -270,9 +270,12 @@ async function startServer() {
 
     if (endpoint === 'packet.php') {
       const cmds = parseCommandsFromBody(req.body);
+      let responses: Array<{ number: number; cmd: string; result: unknown }> = [];
       if (cmds.length > 0) {
         console.log('[SRV:packet.php]', JSON.stringify(cmds).slice(0, 400));
-        playerState = applyPacketCommands(playerState, cmds);
+        const applied = applyPacketCommandsWithResults(playerState, cmds);
+        playerState = applied.state;
+        responses = applied.responses;
         savePlayerState(playerState);
       } else if (req.body && Object.keys(req.body).length > 0) {
         console.log('[SRV:packet.php:raw]', JSON.stringify(req.body).slice(0, 400));
@@ -280,6 +283,7 @@ async function startServer() {
       const signed = signDragonCityResponse({
         result: 'ok',
         timestamp: Math.floor(Date.now() / 1000),
+        response: responses,
       });
       const summary = cmds.length > 0
         ? cmds.map((c) => c.cmd ?? c.command ?? '?').join(', ')

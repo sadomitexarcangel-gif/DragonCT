@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+  <TextureAtlas imagePath="1033_dragon_water_a_3_ss0.png">
+    <SubTexture frameHeight="110" frameWidth="160" frameX="0" frameY="0" height="110" name="still0001" pivotX="98.536438179" pivotY="66.6527126312" width="160" x="2" y="2"/>
+  </TextureAtlas>

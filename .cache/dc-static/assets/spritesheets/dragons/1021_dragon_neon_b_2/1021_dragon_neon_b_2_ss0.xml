@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+  <TextureAtlas imagePath="1021_dragon_neon_b_2_ss0.png">
+    <SubTexture frameHeight="134" frameWidth="116" frameX="0" frameY="0" height="134" name="still0001" pivotX="69.7875" pivotY="129.4125" width="116" x="2" y="2"/>
+  </TextureAtlas>
