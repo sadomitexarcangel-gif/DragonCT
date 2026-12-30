@@ -1,0 +1,158 @@
+name: Build iOS IPA (Landscape)
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_id:
+        description: "Bundle Identifier de la app iOS"
+        required: false
+        default: "com.dragoncity.archiverunner"
+      app_name:
+        description: "Nombre visible de la app"
+        required: false
+        default: "Dragon City"
+      version:
+        description: "Version de la app (ej. 5.1.1)"
+        required: false
+        default: "5.1.1"
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - ".github/workflows/build-ios-ipa.yml"
+      - "ios/**"
+      - "scripts/**"
+      - "src/**"
+      - "server.ts"
+      - "package.json"
+
+jobs:
+  build-ipa:
+    name: Compile Complete Landscape IPA
+    runs-on: macos-15
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: |
+          npm install --legacy-peer-deps --no-audit --no-fund
+
+      - name: Type check, tests, and web build
+        run: |
+          npm run lint
+          npx tsx --test src/game/dragonCityProtocol.test.ts
+          npm run build
+
+      - name: Prepare self-contained iOS WebApp bundle (Ruffle + Patched 5.1.1 SWF + RAW Textures)
+        run: |
+          npx tsx scripts/prepare-ios-bundle.ts
+          du -sh ios/DragonCityRunner/WebApp
+          ls -lh ios/DragonCityRunner/WebApp/swf/Base_sec_5.1.1.swf
+          ls -lh ios/DragonCityRunner/WebApp/ruffle/
+
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Configure app metadata and landscape Info.plist
+        shell: bash
+        env:
+          INPUT_BUNDLE_ID: ${{ inputs.bundle_id }}
+          INPUT_APP_NAME: ${{ inputs.app_name }}
+          INPUT_APP_VERSION: ${{ inputs.version }}
+          RUN_NUM: ${{ github.run_number }}
+        run: |
+          BUNDLE_ID="${INPUT_BUNDLE_ID:-com.dragoncity.archiverunner}"
+          APP_NAME="${INPUT_APP_NAME:-Dragon City}"
+          APP_VERSION="${INPUT_APP_VERSION:-5.1.1}"
+          BUILD_NUM="$RUN_NUM"
+
+          echo "BUNDLE_ID=$BUNDLE_ID"
+          echo "APP_NAME=$APP_NAME"
+          echo "APP_VERSION=$APP_VERSION ($BUILD_NUM)"
+
+          PLIST="ios/DragonCityRunner/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName $APP_NAME" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleName $APP_NAME" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $APP_VERSION" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUM" "$PLIST"
+
+          echo "BUNDLE_ID=$BUNDLE_ID" >> "$GITHUB_ENV"
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
+          echo "BUILD_NUM=$BUILD_NUM" >> "$GITHUB_ENV"
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate --spec project.yml
+
+      - name: Build unsigned iOS app (Release, iphoneos)
+        run: |
+          xcodebuild \
+            -project ios/DragonCityRunner.xcodeproj \
+            -scheme DragonCityRunner \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build/ios \
+            PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
+            MARKETING_VERSION="$APP_VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUM" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            ENABLE_BITCODE=NO \
+            build
+
+      - name: Verify contents and package complete unsigned IPA
+        run: |
+          APP_PATH="build/ios/Build/Products/Release-iphoneos/DragonCityRunner.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "Built .app not found at $APP_PATH"
+            exit 1
+          fi
+          for required in \
+            "$APP_PATH/DragonCityRunner" \
+            "$APP_PATH/WebApp/dist/index.html" \
+            "$APP_PATH/WebApp/ruffle/ruffle.js" \
+            "$APP_PATH/WebApp/swf/Base_sec_5.1.1.swf" \
+            "$APP_PATH/WebApp/data/game_config_5.1.1.json" \
+            "$APP_PATH/WebApp/data/player_info_template.json"
+          do
+            if [ ! -f "$required" ]; then
+              echo "MISSING REQUIRED BUNDLE FILE: $required"
+              ls -la "$APP_PATH"
+              exit 1
+            fi
+          done
+
+          file "$APP_PATH/DragonCityRunner"
+          du -sh "$APP_PATH" "$APP_PATH/WebApp"
+
+          rm -rf dist-ios
+          mkdir -p dist-ios/Payload
+          cp -R "$APP_PATH" dist-ios/Payload/DragonCityRunner.app
+          cd dist-ios
+          zip -qry "DragonCityRunner-landscape-unsigned.ipa" Payload
+          ls -lh "DragonCityRunner-landscape-unsigned.ipa"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DragonCityRunner-ios-ipa
+          path: dist-ios/DragonCityRunner-landscape-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30

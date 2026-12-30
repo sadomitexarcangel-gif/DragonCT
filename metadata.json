@@ -1,0 +1,6 @@
+{
+  "name": "Dragon City Archive Runner",
+  "description": "Local Ruffle runner and protocol server for Dragon City 5.1.1 and archived Flash builds.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

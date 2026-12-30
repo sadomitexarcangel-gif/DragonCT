@@ -1,0 +1,40 @@
+name: DragonCityRunner
+options:
+  bundleIdPrefix: com.dragoncity
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_BITCODE: "NO"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGNING_ALLOWED: NO
+    CODE_SIGNING_REQUIRED: NO
+    CODE_SIGN_IDENTITY: ""
+targets:
+  DragonCityRunner:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: DragonCityRunner
+        excludes:
+          - "WebApp/**"
+      - path: DragonCityRunner/WebApp
+        type: folder
+    settings:
+      base:
+        INFOPLIST_FILE: DragonCityRunner/Info.plist
+        PRODUCT_NAME: DragonCityRunner
+        PRODUCT_BUNDLE_IDENTIFIER: com.dragoncity.archiverunner
+        MARKETING_VERSION: "5.1.1"
+        CURRENT_PROJECT_VERSION: "1"
+        SUPPORTED_PLATFORMS: iphoneos
+        SUPPORTS_MACCATALYST: "NO"
+        CLANG_ENABLE_MODULES: "YES"
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
