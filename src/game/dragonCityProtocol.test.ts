@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  ALL_EXPANSION_IDS,
   DRAGON_FEED_COSTS,
   EXPANSION_BLOCKS,
   EXPANSION_PRICES,
@@ -20,7 +21,7 @@ import {
   parseSwfVersionMeta,
   signDragonCityResponse,
   verifyDragonCitySignature,
-} from './dragonCityProtocol';
+} from './dragonCityProtocol.ts';
 
 test('signDragonCityResponse produces valid hmac;json signature verifiable with RGhXbiy4xEeDnSNX1oBG', () => {
   const payload = { result: 'ok', version: '5.1.1', gold: 25000 };
@@ -179,7 +180,9 @@ test('applyPacketCommands handles upgrade, clean, expand, feed, farm grow/harves
   assert.equal(afterHarvest.items.find((i) => i.id === 3)?.attrs?.cp, 0);
 
   // 5. Expand next locked square plots on Island 1 (plot 3 with gold, plot 6 with cash)
-  const afterExpand = applyPacketCommands(afterHarvest, [{ cmd: 'expand_gold', args: [3] }]);
+  // Default state now unlocks all plots, so explicitly start from locked plots 3 & 6 to verify purchases.
+  const lockedState = { ...afterHarvest, expansions: [1, 2, 4, 5] };
+  const afterExpand = applyPacketCommands(lockedState, [{ cmd: 'expand_gold', args: [3] }]);
   assert.ok(afterExpand.expansions.includes(3));
   assert.equal(afterExpand.gold, afterHarvest.gold - EXPANSION_PRICES[2].coins);
   const afterExpandCash = applyPacketCommands(afterExpand, [{ cmd: 'expand_cash', args: [6] }]);
@@ -194,12 +197,13 @@ test('applyPacketCommands handles upgrade, clean, expand, feed, farm grow/harves
   assert.equal(afterHatch.dragons?.find((d) => d.id === 99)?.in_habitat, 5);
   assert.equal(afterHatch.items.find((i) => i.id === 1)?.units?.includes(1011), false);
 
-  // 7. Feed dragon using DRAGON_FEED_COSTS
+  // 7. Feed dragon using DRAGON_FEED_COSTS (+1 feed per action, 4 feeds per level)
   const dragon1Before = afterHatch.dragons!.find((d) => d.id === 1)!;
   const expectedFeedCost = DRAGON_FEED_COSTS[dragon1Before.level - 1].food;
   const afterFeed = applyPacketCommands(afterHatch, [{ cmd: 'feed_dragon', args: [1] }]);
   assert.equal(afterFeed.food, afterHatch.food - expectedFeedCost);
-  assert.equal(afterFeed.dragons!.find((d) => d.id === 1)!.xp, (dragon1Before.xp ?? 0) + 25);
+  assert.equal(afterFeed.dragons!.find((d) => d.id === 1)!.xp, (dragon1Before.xp ?? 0) + 1);
+  assert.equal(afterFeed.dragons!.find((d) => d.id === 1)!.level, 4);
 
   // 8. SWF 4-arg buy command [iIsoID, item_id, x, y]
   const afterBuy = applyPacketCommands(afterFeed, [{ cmd: 'buy', args: [900, 805, 45, 45] }]);
@@ -391,4 +395,29 @@ test('buildPlayerInfoPayload serializes full tuples, FOR SALE markers, and live 
   assert.equal(mapObj.ownedDragons[1].habitatId, 6);
   assert.equal(mapObj.ownedDragons[2].habitatId, 7);
   assert.equal(mapObj.ownedDragons[3].habitatId, 8);
+});
+
+test('all island expansions are unlocked by default and dragons progress through evolution stages', () => {
+  const state = createInitialPlayerState();
+  assert.deepEqual(state.expansions, ALL_EXPANSION_IDS);
+
+  const config = buildGameConfigPayload('5.1.1');
+  const islands = (config.expansions_config as { islands: Array<{ id: number; cost: number; min_level: number }> }).islands;
+  assert.ok(islands.every((i) => i.cost === 0 && i.min_level === 1));
+
+  const maxLevels = (config.max_dragon_levels as { max_levels_by_grade: Array<{ grade: number; max_level: number }> }).max_levels_by_grade;
+  assert.ok(maxLevels.length > 0);
+  assert.ok(maxLevels.every((entry) => entry.max_level >= 40));
+
+  // Starter dragons start at level 4 with SWF-aligned xp=12 (below max level cap so Feed button stays active)
+  assert.ok(state.dragons?.every((d) => d.level === 4 && d.xp === 12));
+
+  // Feeding 12 times advances a starter dragon from Young (Lv 4, xp=12) to Adult evolution (Lv 7, xp=24)
+  let evolved = { ...state, food: 100000 };
+  for (let i = 0; i < 12; i++) {
+    evolved = applyPacketCommands(evolved, [{ cmd: 'feed_dragon', args: [1] }]);
+  }
+  const rocky = evolved.dragons?.find((d) => d.id === 1);
+  assert.equal(rocky?.xp, 24);
+  assert.equal(rocky?.level, 7);
 });

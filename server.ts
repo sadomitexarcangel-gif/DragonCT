@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  ALL_EXPANSION_IDS,
   applyPacketCommandsWithResults,
   applyTranslationOverrides,
   buildActiveGoals,
@@ -87,6 +88,19 @@ function loadPlayerState(): PlayerState {
         ) &&
         (parsed.dragons ?? []).every((dragon) => validIds.has(dragon.item_id))
       ) {
+        const mergedExpansions = new Set<number>(Array.isArray(parsed.expansions) ? parsed.expansions : []);
+        for (const id of ALL_EXPANSION_IDS) {
+          mergedExpansions.add(id);
+        }
+        parsed.expansions = [...mergedExpansions].sort((a, b) => a - b);
+        if (Array.isArray(parsed.dragons)) {
+          parsed.dragons = parsed.dragons.map((d) => {
+            const level = Math.max(1, d.level ?? 1);
+            const expectedBaseXp = (level - 1) * 4;
+            const currentXp = typeof d.xp === 'number' ? d.xp : expectedBaseXp;
+            return currentXp > level * 4 ? { ...d, xp: expectedBaseXp } : { ...d, xp: currentXp };
+          });
+        }
         return parsed;
       }
     }

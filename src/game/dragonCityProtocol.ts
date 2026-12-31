@@ -168,6 +168,8 @@ export const EXPANSION_BLOCKS: Array<{ id: number; x: number; y: number; islandI
   { id: 25, x: 10, y: 5, islandID: 1 },
 ];
 
+export const ALL_EXPANSION_IDS: number[] = EXPANSION_BLOCKS.map((b) => b.id);
+
 // Starter island items: placed strictly inside owned 2x2 safe zone [30..49] x [30..49]
 // with zero bounding-box collisions and clear of (gx*10+9, gy*10+9) expansion markers.
 export const STARTER_ITEMS: PlayerItem[] = [
@@ -216,10 +218,12 @@ export const STARTER_ITEMS: PlayerItem[] = [
 ];
 
 export const STARTER_DRAGONS: PlayerDragon[] = [
-  { id: 1, item_id: 1011, level: 4, xp: 120, in_habitat: 5 },
-  { id: 2, item_id: 1020, level: 4, xp: 120, in_habitat: 6 },
-  { id: 3, item_id: 1033, level: 4, xp: 120, in_habitat: 7 },
-  { id: 4, item_id: 1031, level: 4, xp: 120, in_habitat: 8 },
+  // SWF Base_sec_5.1.1.swf stores xp as total feed count (4 feeds per level):
+  // level = 1 + floor(xp / 4). xp=12 => level 4 (Young stage; evolves to Adult at level 7 / xp=24).
+  { id: 1, item_id: 1011, level: 4, xp: 12, in_habitat: 5 },
+  { id: 2, item_id: 1020, level: 4, xp: 12, in_habitat: 6 },
+  { id: 3, item_id: 1033, level: 4, xp: 12, in_habitat: 7 },
+  { id: 4, item_id: 1031, level: 4, xp: 12, in_habitat: 8 },
 ];
 
 export function createInitialPlayerState(pid = '100000000000001'): PlayerState {
@@ -233,9 +237,8 @@ export function createInitialPlayerState(pid = '100000000000001'): PlayerState {
     cash: 150,
     food: 5000,
     pvpLevel: 1,
-    // Owned 2x2 safe zone (tx 30..49 x ty 30..49) inside 3x3 Starter Island;
-    // locked blocks [3, 6, 7, 8, 9] show FOR SALE signs along the grass edge.
-    expansions: [1, 2, 4, 5],
+    // All expansion blocks unlocked by default so islands have no dark TileCover overlays or FOR SALE signs.
+    expansions: [...ALL_EXPANSION_IDS],
     items: STARTER_ITEMS.map((item) => ({
       ...item,
       collected_at: now - 300,
@@ -537,10 +540,9 @@ export function applyPacketCommandsWithResults(
         next.food -= feedCost;
         next.xp += 25;
         if (targetDragon) {
-          targetDragon.xp = (targetDragon.xp ?? 0) + 25;
-          if (targetDragon.xp >= targetDragon.level * 100 && targetDragon.level < 40) {
-            targetDragon.level += 1;
-          }
+          // Match SWF Base_sec_5.1.1.swf feed semantics: +1 feed per action, 4 feeds per level.
+          targetDragon.xp = (targetDragon.xp ?? Math.max(0, (targetDragon.level - 1) * 4)) + 1;
+          targetDragon.level = Math.min(40, Math.floor(targetDragon.xp / 4) + 1);
         }
       }
     } else if (cmd.includes('buy') || cmd.includes('build') || cmd === 'add_item') {
@@ -2722,7 +2724,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
         },
         {
           id: 2,
-          cost: 25000,
+          cost: 0,
           initial_expansion_id: 10,
           tid_name: 'tid_island_2',
           name_mobile: 'Lava Island',
@@ -2731,12 +2733,12 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
           price_canvas: null,
           popup_background: '',
           popup_description: '',
-          min_level: 2,
+          min_level: 1,
           product_id_canvas: '',
         },
         {
           id: 3,
-          cost: 75000,
+          cost: 0,
           initial_expansion_id: 33,
           tid_name: 'tid_island_3',
           name_mobile: 'Ice Island',
@@ -2745,12 +2747,12 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
           price_canvas: null,
           popup_background: '',
           popup_description: '',
-          min_level: 6,
+          min_level: 1,
           product_id_canvas: '',
         },
         {
           id: 4,
-          cost: 150000,
+          cost: 0,
           initial_expansion_id: 49,
           tid_name: 'tid_island_4',
           name_mobile: 'Desert Island',
@@ -2759,12 +2761,12 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
           price_canvas: null,
           popup_background: '',
           popup_description: '',
-          min_level: 10,
+          min_level: 1,
           product_id_canvas: '',
         },
         {
           id: 5,
-          cost: 300000,
+          cost: 0,
           initial_expansion_id: 65,
           tid_name: 'tid_island_5',
           name_mobile: 'Skull Island',
@@ -2773,12 +2775,12 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
           price_canvas: null,
           popup_background: '',
           popup_description: '',
-          min_level: 14,
+          min_level: 1,
           product_id_canvas: '',
         },
         {
           id: 6,
-          cost: 500000,
+          cost: 0,
           initial_expansion_id: 81,
           tid_name: 'tid_island_6',
           name_mobile: 'Moon Island',
@@ -2787,12 +2789,12 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
           price_canvas: null,
           popup_background: '',
           popup_description: '',
-          min_level: 18,
+          min_level: 1,
           product_id_canvas: '',
         },
         {
           id: 7,
-          cost: 1000000,
+          cost: 0,
           initial_expansion_id: 97,
           tid_name: 'tid_island_7',
           name_mobile: 'Future Island',
@@ -2801,12 +2803,12 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
           price_canvas: null,
           popup_background: '',
           popup_description: '',
-          min_level: 22,
+          min_level: 1,
           product_id_canvas: '',
         },
         {
           id: 8,
-          cost: 2000000,
+          cost: 0,
           initial_expansion_id: 113,
           tid_name: 'tid_island_8',
           name_mobile: 'Rune Island',
@@ -2815,7 +2817,7 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
           price_canvas: null,
           popup_background: '',
           popup_description: '',
-          min_level: 26,
+          min_level: 1,
           product_id_canvas: '',
         },
       ],
@@ -2957,7 +2959,9 @@ export function buildGameConfigPayload(version: string): Record<string, unknown>
       strings: [],
     },
     chests: { chests: [] },
-    max_dragon_levels: { max_levels_by_grade: [] },
+    max_dragon_levels: {
+      max_levels_by_grade: [0, 1, 2, 3, 4, 5].map((grade) => ({ grade, max_level: 40 })),
+    },
     grid_island: {
       islands: [],
       currencies: [],
@@ -3519,7 +3523,7 @@ export function buildPlayerInfoPayload(state: PlayerState): Record<string, unkno
       type: d.item_id,
       item_id: d.item_id,
       level: d.level,
-      xp: d.xp ?? 100,
+      xp: d.xp ?? Math.max(0, (d.level - 1) * 4),
       habitatId: habId,
       in_habitat: habId,
       hatcheryUid: isEgg ? hatcheryUid : 0,

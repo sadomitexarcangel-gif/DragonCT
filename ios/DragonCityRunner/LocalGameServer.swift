@@ -960,7 +960,7 @@ final class LocalGameServer {
             "type": itemId,
             "item_id": itemId,
             "level": asInt(d["level"]) ?? 1,
-            "xp": asInt(d["xp"]) ?? 100,
+            "xp": asInt(d["xp"]) ?? max(0, ((asInt(d["level"]) ?? 1) - 1) * 4),
             "habitatId": habId,
             "in_habitat": habId,
             "hatcheryUid": isEgg ? hatcheryUid : 0,
@@ -971,10 +971,10 @@ final class LocalGameServer {
         }
       } else {
         dragonsList = [
-          ["id": 1, "type": 1011, "item_id": 1011, "level": 4, "xp": 120, "habitatId": 5, "in_habitat": 5, "hatcheryUid": 0, "hatcherySlot": 0, "name": "Rocky", "skin": 0],
-          ["id": 2, "type": 1020, "item_id": 1020, "level": 4, "xp": 120, "habitatId": 6, "in_habitat": 6, "hatcheryUid": 0, "hatcherySlot": 0, "name": "Blaze", "skin": 0],
-          ["id": 3, "type": 1033, "item_id": 1033, "level": 4, "xp": 120, "habitatId": 7, "in_habitat": 7, "hatcheryUid": 0, "hatcherySlot": 0, "name": "Splash", "skin": 0],
-          ["id": 4, "type": 1031, "item_id": 1031, "level": 4, "xp": 120, "habitatId": 8, "in_habitat": 8, "hatcheryUid": 0, "hatcherySlot": 0, "name": "Sparky", "skin": 0],
+          ["id": 1, "type": 1011, "item_id": 1011, "level": 4, "xp": 12, "habitatId": 5, "in_habitat": 5, "hatcheryUid": 0, "hatcherySlot": 0, "name": "Rocky", "skin": 0],
+          ["id": 2, "type": 1020, "item_id": 1020, "level": 4, "xp": 12, "habitatId": 6, "in_habitat": 6, "hatcheryUid": 0, "hatcherySlot": 0, "name": "Blaze", "skin": 0],
+          ["id": 3, "type": 1033, "item_id": 1033, "level": 4, "xp": 12, "habitatId": 7, "in_habitat": 7, "hatcheryUid": 0, "hatcherySlot": 0, "name": "Splash", "skin": 0],
+          ["id": 4, "type": 1031, "item_id": 1031, "level": 4, "xp": 12, "habitatId": 8, "in_habitat": 8, "hatcheryUid": 0, "hatcherySlot": 0, "name": "Sparky", "skin": 0],
         ]
       }
       payload["dragons"] = dragonsList
@@ -995,7 +995,7 @@ final class LocalGameServer {
       if var map = payload["map"] as? [String: Any] {
         map["timestamp"] = now
         map["nextUid"] = 1000
-        map["expansions"] = playerState["expansions"] ?? [1, 2, 4, 5]
+        map["expansions"] = playerState["expansions"] ?? Array(1...25)
         map["dragons"] = dragonsList
         map["eggs"] = []
         map["work"] = playerState["work"] ?? [:]
@@ -1105,10 +1105,10 @@ final class LocalGameServer {
     func currentDragons() -> [[String: Any]] {
       if let list = playerState["dragons"] as? [[String: Any]] { return list }
       return [
-        ["id": 1, "item_id": 1011, "level": 4, "xp": 120, "in_habitat": 5],
-        ["id": 2, "item_id": 1020, "level": 4, "xp": 120, "in_habitat": 6],
-        ["id": 3, "item_id": 1033, "level": 4, "xp": 120, "in_habitat": 7],
-        ["id": 4, "item_id": 1031, "level": 4, "xp": 120, "in_habitat": 8],
+        ["id": 1, "item_id": 1011, "level": 4, "xp": 12, "in_habitat": 5],
+        ["id": 2, "item_id": 1020, "level": 4, "xp": 12, "in_habitat": 6],
+        ["id": 3, "item_id": 1033, "level": 4, "xp": 12, "in_habitat": 7],
+        ["id": 4, "item_id": 1031, "level": 4, "xp": 12, "in_habitat": 8],
       ]
     }
 
@@ -1178,7 +1178,7 @@ final class LocalGameServer {
           }
         }
       } else if cmd == "expand_cash" {
-        var exps = (playerState["expansions"] as? [Int]) ?? [1, 2, 4, 5]
+        var exps = (playerState["expansions"] as? [Int]) ?? Array(1...25)
         let req = asInt(entry["id"]) ?? (args.count > 0 ? asInt(args[0]) : nil) ?? 0
         if req >= 1 && req <= 32 && !exps.contains(req) {
           let cashCost = expansionCash[req - 1]
@@ -1190,7 +1190,7 @@ final class LocalGameServer {
           playerState["xp"] = (asInt(playerState["xp"]) ?? 0) + 100
         }
       } else if cmd.contains("expand") {
-        var exps = (playerState["expansions"] as? [Int]) ?? [1, 2, 4, 5]
+        var exps = (playerState["expansions"] as? [Int]) ?? Array(1...25)
         var expId = asInt(entry["id"]) ?? (args.count > 0 ? asInt(args[0]) : nil) ?? 0
         if expId < 1 || expId > 32 {
           expId = (1...32).first(where: { !exps.contains($0) }) ?? 0
@@ -1309,11 +1309,10 @@ final class LocalGameServer {
           playerState["food"] = food - feedCost
           playerState["xp"] = (asInt(playerState["xp"]) ?? 0) + 25
           if let idx = dIdx {
-            let newXp = (asInt(dragons[idx]["xp"]) ?? 0) + 25
+            let baseXp = max(0, (currentLevel - 1) * 4)
+            let newXp = (asInt(dragons[idx]["xp"]) ?? baseXp) + 1
             dragons[idx]["xp"] = newXp
-            if newXp >= currentLevel * 100 && currentLevel < 40 {
-              dragons[idx]["level"] = currentLevel + 1
-            }
+            dragons[idx]["level"] = min(40, (newXp / 4) + 1)
             playerState["dragons"] = dragons
           }
         }
@@ -1544,7 +1543,7 @@ final class LocalGameServer {
       "cash": 150,
       "food": 5000,
       "pvpLevel": 1,
-      "expansions": [1, 2, 4, 5],
+      "expansions": Array(1...25),
       "items": [
         ["id": 1, "item_id": 1, "x": 46, "y": 35, "orientation": 0, "level": 1, "collected_at": 0, "units": [], "attrs": [:]],
         ["id": 2, "item_id": 19, "x": 41, "y": 35, "orientation": 0, "level": 1, "collected_at": 0],
@@ -1578,10 +1577,10 @@ final class LocalGameServer {
         ["id": 30, "item_id": 737, "x": 33, "y": 48, "orientation": 0, "level": 1, "collected_at": 0],
       ],
       "dragons": [
-        ["id": 1, "item_id": 1011, "level": 4, "xp": 120, "in_habitat": 5],
-        ["id": 2, "item_id": 1020, "level": 4, "xp": 120, "in_habitat": 6],
-        ["id": 3, "item_id": 1033, "level": 4, "xp": 120, "in_habitat": 7],
-        ["id": 4, "item_id": 1031, "level": 4, "xp": 120, "in_habitat": 8],
+        ["id": 1, "item_id": 1011, "level": 4, "xp": 12, "in_habitat": 5],
+        ["id": 2, "item_id": 1020, "level": 4, "xp": 12, "in_habitat": 6],
+        ["id": 3, "item_id": 1033, "level": 4, "xp": 12, "in_habitat": 7],
+        ["id": 4, "item_id": 1031, "level": 4, "xp": 12, "in_habitat": 8],
       ],
       "work": [:],
       "completedGoals": [],
